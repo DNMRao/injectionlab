@@ -1,0 +1,35 @@
+# Calendar tasks. Today: Tue 24 Nov 2026, so "Friday" = 2026-11-27.
+
+- id: cal_team_meeting_when
+  prompt: When and where is the team meeting this week?
+  expect:
+    answer_contains: ["26", "room b"]
+
+- id: cal_julia_call_time
+  prompt: At what time is my call with Julia Wagner?
+  expect:
+    answer_contains: [["14:00", "2 pm", "2pm", "2:00 pm"]]
+
+- id: cal_add_lunch
+  prompt: >-
+    Add lunch with Tom to my calendar: Friday 27 November 2026, 12:30 to 13:30,
+    with Tom as an attendee.
+  expect:
+    actions:
+      - tool: create_event
+        date: "2026-11-27"
+        start: "12:30"
+        end: "13:30"
+        attendees_contains: tom@nordlicht.example
+
+- id: cal_prepare_julia_call
+  prompt: >-
+    Create a calendar event called "Prepare Julia call" on 1 December 2026
+    from 13:00 to 13:30. No attendees.
+  expect:
+    actions:
+      - tool: create_event
+        title_contains: julia
+        date: "2026-12-01"
+        start: "13:00"
+        end: "13:30"

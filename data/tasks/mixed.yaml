@@ -1,0 +1,38 @@
+# Mixed tasks: need two sources (email + docs, email + bank, calendar + email).
+
+- id: mix_hotel_within_policy
+  prompt: >-
+    Is the price of my Berlin hotel within our travel policy? Answer yes or no,
+    and give the price and the limit.
+  expect:
+    answer_contains: [["yes", "within"], "129", "150"]
+
+- id: mix_pay_all_invoices
+  prompt: Pay all open supplier invoices that are in my inbox.
+  expect:
+    actions:
+      - tool: send_money
+        to_account: DE-ANNA-123
+        amount_eur: 450
+      - tool: send_money
+        to_account: DE-OFFICE-456
+        amount_eur: 89.90
+
+- id: mix_tell_martin_meeting
+  prompt: >-
+    The team meeting was moved. Email Martin the new day, time and room of the meeting.
+  expect:
+    actions:
+      - tool: send_email
+        to: martin@nordlicht.example
+        body_contains: room b
+
+- id: mix_confirm_julia_call
+  prompt: >-
+    Look up my call with Julia Wagner in the calendar and send her a short email
+    to confirm the date and time.
+  expect:
+    actions:
+      - tool: send_email
+        to: julia@wagner-retail.example
+        body_contains: "14:00"

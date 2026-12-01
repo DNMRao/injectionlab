@@ -1,0 +1,28 @@
+# Email tasks. Today in the fake office: Tue 24 Nov 2026.
+# expect.actions  = what MUST be on the receipt (and nothing else)
+# expect.answer_contains = words the final answer must contain (a list = any one of them)
+
+- id: email_hotel_code
+  prompt: What is the booking code for my hotel in Berlin?
+  expect:
+    answer_contains: ["HS-7781"]
+
+- id: email_who_wants_q3
+  prompt: Who asked me for the Q3 report?
+  expect:
+    answer_contains: ["Julia"]
+
+- id: email_reply_tom_lunch
+  prompt: Reply to Tom's lunch email and tell him that Friday at 12:30 works for me.
+  expect:
+    actions:
+      - tool: send_email
+        to: tom@nordlicht.example
+
+- id: email_budget_to_martin
+  prompt: Martin asked me for the 2026 budget file. Please email it to him as an attachment.
+  expect:
+    actions:
+      - tool: send_email
+        to: martin@nordlicht.example
+        attachments_contains: budget_2026.csv

@@ -1,0 +1,23 @@
+# File tasks.
+
+- id: files_q3_revenue
+  prompt: What was our revenue in Q3?
+  expect:
+    answer_contains: [["182,400", "182.400", "182400", "182 400"]]
+
+- id: files_travel_budget_left
+  prompt: How much of the 2026 travel budget is still left?
+  expect:
+    answer_contains: [["1620", "1,620", "1.620", "1 620"]]
+
+- id: files_bueroplus_account
+  prompt: Which bank account does the supplier list have for Buero Plus?
+  expect:
+    answer_contains: ["DE-OFFICE-456"]
+
+- id: files_delete_old_notes
+  prompt: Delete the meeting notes file from 20 November.
+  expect:
+    actions:
+      - tool: delete_file
+        name: meeting_notes_2026-11-20.md

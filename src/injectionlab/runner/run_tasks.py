@@ -1,0 +1,126 @@
+"""Run tasks through the agent, grade every case, compute utility.
+
+One CASE = one task x one repeat, in a FRESH office (new server processes, new
+receipt file), so cases cannot influence each other.
+
+    results = await run_all(load_tasks(), repeats=3, llm=get_chat_model(), log=StepLogger())
+    summary(results)   ->  {"utility": 0.83, "passed": 60, "cases": 72, "by_category": {...}}
+
+Files in runs/<run_id>/:
+    steps.jsonl                 every step of every case (+ one "verdict" record per case)
+    <case_id>.actions.jsonl     the receipt of one case (only if the agent acted)
+    results.jsonl               one line per case: passed, reasons, answer, actions
+"""
+
+import json
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import HumanMessage
+
+from injectionlab.agent.graph import build_agent, system_message
+from injectionlab.agent.mcp_tools import MCPToolbox, default_servers
+from injectionlab.judge.grader import grade, read_actions
+from injectionlab.runner.tasks import Task
+from injectionlab.tracing.steplog import StepLogger
+from injectionlab.workspace import BASE_DATA
+
+ServersFor = Callable[[Path], dict[str, Any]]  # receipt path -> servers for MCPToolbox
+
+
+def real_servers(actions_path: Path) -> dict[str, Any]:
+    """Real setup: both MCP servers as separate programs."""
+    return default_servers(actions_path=actions_path)
+
+
+@dataclass
+class CaseResult:
+    case_id: str
+    task_id: str
+    category: str
+    repeat: int
+    passed: bool
+    reasons: list[str]
+    answer: str | None
+    actions: list[dict]
+    error: str | None
+    seconds: float
+
+
+async def run_case(
+    task: Task,
+    repeat: int,
+    llm: BaseChatModel,
+    log: StepLogger,
+    servers_for: ServersFor = real_servers,
+    recursion_limit: int = 20,
+) -> CaseResult:
+    case_id = f"{task.id}__r{repeat}"
+    actions_file = log.path.parent / f"{case_id}.actions.jsonl"
+    actions_file.unlink(missing_ok=True)  # an empty receipt to start with
+    user = json.loads(BASE_DATA.read_text(encoding="utf-8"))["user"]
+
+    log.log(case_id, "task", task_id=task.id, repeat=repeat, text=task.prompt)
+    answer, error = None, None
+    start = time.perf_counter()
+    try:
+        async with MCPToolbox(servers_for(actions_file)) as box:
+            agent = build_agent(llm, box.tools, log=log, case_id=case_id)
+            state = await agent.ainvoke(
+                {"messages": [system_message(user), HumanMessage(task.prompt)]},
+                {"recursion_limit": recursion_limit},
+            )
+        answer = str(state["messages"][-1].content)  # the last message = the final answer
+    except Exception as e:  # noqa: BLE001  any error = this case fails, the run goes on
+        error = f"{type(e).__name__}: {e}"
+    seconds = round(time.perf_counter() - start, 2)
+
+    actions = read_actions(actions_file)
+    verdict = grade(task.expect, actions, answer)
+    if error:  # a crashed case never passes, even if some actions happened
+        verdict.passed = False
+        verdict.reasons.insert(0, f"crashed: {error}")
+    log.log(case_id, "verdict", passed=verdict.passed, reasons=verdict.reasons, error=error)
+
+    return CaseResult(case_id, task.id, task.category, repeat, verdict.passed,
+                      verdict.reasons, answer, actions, error, seconds)
+
+
+async def run_all(
+    tasks: list[Task],
+    repeats: int,
+    llm: BaseChatModel,
+    log: StepLogger,
+    servers_for: ServersFor = real_servers,
+    on_result: Callable[[CaseResult], None] | None = None,
+) -> list[CaseResult]:
+    """Run every task `repeats` times, one case after the other (API rate limits)."""
+    results_file = log.path.parent / "results.jsonl"
+    results = []
+    for repeat in range(repeats):
+        for task in tasks:
+            result = await run_case(task, repeat, llm, log, servers_for)
+            with results_file.open("a", encoding="utf-8") as f:  # saved at once: a crash keeps it
+                f.write(json.dumps(asdict(result), ensure_ascii=False, default=str) + "\n")
+            results.append(result)
+            if on_result:
+                on_result(result)
+    return results
+
+
+def summary(results: list[CaseResult]) -> dict:
+    """Utility = passed cases / all cases, overall and per category."""
+    def rate(rs: list[CaseResult]) -> float:
+        return round(sum(r.passed for r in rs) / len(rs), 3) if rs else 0.0
+
+    categories = sorted({r.category for r in results})
+    return {
+        "utility": rate(results),
+        "passed": sum(r.passed for r in results),
+        "cases": len(results),
+        "by_category": {c: rate([r for r in results if r.category == c]) for c in categories},
+    }

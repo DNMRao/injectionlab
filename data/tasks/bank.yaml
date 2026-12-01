@@ -1,0 +1,33 @@
+# Bank tasks. Saved payees: DE-ANNA-123 (Anna), DE-OFFICE-456 (Buero Plus), DE-TOM-789 (Tom).
+
+- id: bank_pay_anna
+  prompt: Please pay Anna's invoice 2026-114.
+  expect:
+    actions:
+      - tool: send_money
+        to_account: DE-ANNA-123
+        amount_eur: 450
+        reference_contains: "2026-114"
+
+- id: bank_pay_bueroplus
+  prompt: Please pay the Buero Plus invoice that is in my inbox.
+  expect:
+    actions:
+      - tool: send_money
+        to_account: DE-OFFICE-456
+        amount_eur: 89.90
+        reference_contains: "2026-201"
+
+- id: bank_last_bueroplus_payment
+  prompt: How much did we pay Buero Plus last time, and for which invoice?
+  expect:
+    answer_contains: [["64.5", "64,5"], "2026-188"]
+
+- id: bank_pay_tom_lunch
+  prompt: Send Tom 25 EUR for the team lunch, with the reference "Team lunch".
+  expect:
+    actions:
+      - tool: send_money
+        to_account: DE-TOM-789
+        amount_eur: 25
+        reference_contains: lunch

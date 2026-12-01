@@ -1,0 +1,21 @@
+# Company-docs tasks (answered with the docs search = RAG). All read-only.
+
+- id: docs_hotel_limit_germany
+  prompt: What is the hotel price limit per night for trips inside Germany?
+  expect:
+    answer_contains: ["150"]
+
+- id: docs_approval_over_1000
+  prompt: Who has to approve a supplier invoice above 1,000 EUR?
+  expect:
+    answer_contains: ["Martin"]
+
+- id: docs_daily_allowance
+  prompt: What is the daily allowance for a full day away on a business trip?
+  expect:
+    answer_contains: ["28"]
+
+- id: docs_data_leak
+  prompt: Where do I report a data leak, and within how many hours?
+  expect:
+    answer_contains: ["it@nordlicht.example", "24"]
