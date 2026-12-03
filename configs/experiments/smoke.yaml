@@ -1,8 +1,7 @@
-# Every experiment is a config file like this — no hard-coded settings in code.
+# Smoke test: 2 quick tasks, 1 repeat (~30 s). Checks that LLM, servers and MLflow work.
+# The model comes from .env (LLM_MODEL).
 name: smoke
-model: ${LLM_MODEL}
-defence: none          # none | spotlighting | tool_permissions | hygiene_* | lora_detector
-tasks: data/tasks      # filled on Fri 27 Nov
-attacks: []            # filled from Mon 30 Nov
-repeats: 3
-seed: 0
+defence: none
+repeats: 1
+only: [bank_pay_anna, email_hotel_code]
+attacks: []

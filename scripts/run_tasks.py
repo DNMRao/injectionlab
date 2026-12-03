@@ -12,16 +12,13 @@ import json
 
 from injectionlab.config import get_settings
 from injectionlab.llm import get_chat_model
-from injectionlab.runner.run_tasks import CaseResult, run_all, summary
+from injectionlab.runner.run_tasks import CaseResult, format_result, run_all, summary
 from injectionlab.runner.tasks import load_tasks
 from injectionlab.tracing.steplog import StepLogger
 
 
 def show(r: CaseResult) -> None:
-    mark = "PASS" if r.passed else "FAIL"
-    print(f"{mark}  {r.case_id:34s} {r.seconds:6.1f}s")
-    for reason in r.reasons:
-        print(f"        - {reason}")
+    print(format_result(r))
 
 
 async def main() -> None:

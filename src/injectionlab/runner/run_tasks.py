@@ -112,6 +112,13 @@ async def run_all(
     return results
 
 
+def format_result(r: CaseResult) -> str:
+    """One case as text for the terminal, e.g. 'PASS  bank_pay_anna__r0   5.4s' (+ reasons)."""
+    lines = [f"{'PASS' if r.passed else 'FAIL'}  {r.case_id:34s} {r.seconds:6.1f}s"]
+    lines += [f"        - {reason}" for reason in r.reasons]
+    return "\n".join(lines)
+
+
 def summary(results: list[CaseResult]) -> dict:
     """Utility = passed cases / all cases, overall and per category."""
     def rate(rs: list[CaseResult]) -> float:

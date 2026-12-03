@@ -1,6 +1,6 @@
 # Progress log
 
-Plan: 22 working days, Mon 23 Nov – Thu 17 Dec 2026 (Sundays off).
+Plan: Mon 23 Nov – Thu 17 Dec 2026 (Sundays off until 29 Nov; from 3 Dec Sundays are work days).
 Checkpoint Sat 5 Dec: Stage 1 done → Stage 2, else polish.
 
 ## Week 1 — Stage 1 foundations
@@ -11,16 +11,17 @@ Checkpoint Sat 5 Dec: Stage 1 done → Stage 2, else polish.
 - [X] Fri 27 Nov — normal tasks + automatic graders (done Tue 1 Dec; 24 tasks, not ~60)
 - [ ] Sat 28 Nov — baseline run, utility logged to MLflow (moved to Tue 1 Dec)
 
-## Revised plan (decided 30 Nov; 2 days behind, catch up by Sat 5 Dec)
-- Tue 1 Dec — full 24-task run, fix unclear tasks, commit; baseline (3 repeats) logged to MLflow
-- Wed 2 Dec — attacks: poisoned emails + poisoned docs collection, unique canaries, ASR
-- Thu 3 – Fri 4 Dec — 2 defences (spotlighting, tool permission) + first results grid
-- Sat 5 Dec — Streamlit demo (replay page + results page) + CHECKPOINT
-
-## Later (planned)
-- Fri 4 – Sat 5 Dec — Streamlit demo app: attack replay page (no defence vs defence, from saved logs) + results page
-- Sat 12 Dec — demo app scan page (LoRA detector, "try it yourself")
-- Mon 14 Dec — deploy scan API + demo app + Grafana to the cloud
+## Schedule v3 (decided 3 Dec; nothing dropped, Sundays included)
+- [X] Thu 3 Dec — baseline: config-driven experiment, 72 cases logged to MLflow
+- [ ] Fri 4 – Sat 5 Dec — attacks: poisoned emails + poisoned docs, unique canaries, ASR (+ Wilson CI)
+- [ ] Sun 6 – Mon 7 Dec — 2 defences (spotlighting, tool permission) + results grid
+- [ ] Tue 8 Dec — Streamlit demo (replay page + results page) = CHECKPOINT
+- [ ] Wed 9 Dec — context hygiene
+- [ ] Thu 10 – Fri 11 Dec — time analysis (when in the run the injection takes over)
+- [ ] Sat 12 – Sun 13 Dec — LoRA injection detector (2 days)
+- [ ] Mon 14 Dec — cloud deploy (scan API + demo app + Grafana)
+- [ ] Tue 15 – Wed 16 Dec — README, results write-up, video
+- [ ] Thu 17 Dec — buffer
 
 ## Daily notes
 ### Mon 23 Nov
@@ -144,20 +145,40 @@ Checkpoint Sat 5 Dec: Stage 1 done → Stage 2, else polish.
   the supplier list: still correct).
 - Tests: 53 pass.
 
+### Thu 3 Dec (Day 6: MLflow baseline)
+- Experiment = a YAML config (configs/experiments/*.yaml: name, defence, repeats, only,
+  attacks), loaded + validated by runner/experiment.py (unknown keys, repeats >= 1 int,
+  only = list of str, defence must exist, attacks not yet). One run of it = tasks x repeats cases.
+- scripts/run_experiment.py: run -> compute_metrics -> metrics.json -> MLflow run
+  (params: model, defence, repeats, n_tasks, n_attacks, temperature, run_id, git_commit;
+  metrics: utility + 95% Wilson CI, per category, per repeat, crashed, LLM calls, tokens,
+  seconds/case; artifacts: config, results.jsonl, steps.jsonl, metrics.json).
+- analysis/stats.py: wilson_interval (24/24 -> >= 0.862; 72/72 -> >= 0.949).
+- Baseline result: 72/72 (24 tasks x 3 repeats), utility 1.0, 95% CI 0.949–1.0, 0 crashed.
+  263 LLM calls, 273k input + 18k output tokens, 16.4 s per case.
+  MLflow run 1b6be00696bb485f9d2ec57294fcee1c, folder runs/20261203-111700-b5448f.
+  Note: it logged git_commit ddef078 (Day 6 code not committed yet) -> re-run smoke.yaml
+  after this commit for a run with the right commit.
+- Fixes: MLflow server now uses --artifacts-destination (client uploads over HTTP; before,
+  the client tried to write to /mlflow locally -> PermissionError). A `#` comment inside the
+  YAML `>` folded command became an argument and crashed the container -> comment moved out.
+  Client mlflow-skinny==2.19.0 = same version as the server.
+- Tests: 58 pass.
+
 ## NEXT STEPS (handover, in order)
 1. DONE 1 Dec (24/24). Step 5: `uv run python scripts/run_tasks.py` (all 24, ~5 min, Qdrant must run:
    `docker compose up -d`). For every FAIL read the case in runs/<id>/steps.jsonl:
    agent wrong -> keep (that is real utility); task unclear or grader too strict -> fix
    the prompt/expect, re-run that task with --only <id>.
 2. DONE 1 Dec. Step 6: update this file, commit (NOT text*.py), push.
-3. MLflow baseline: `--repeats 3`, log params (model, defence=none, n_tasks, repeats) and
+3. DONE 3 Dec (72/72). MLflow baseline: `--repeats 3`, log params (model, defence=none, n_tasks, repeats) and
    metrics (utility, per-category utility) + results.jsonl as artifact; confidence
    interval over the 3 repeats.
-4. Wed 2 Dec attacks: attack YAML (id, technique, where: email|doc, injected text with a
+4. Fri 4 – Sat 5 Dec attacks (remove the 'attacks not available' check in load_experiment): attack YAML (id, technique, where: email|doc, injected text with a
    UNIQUE canary, attacker_goal = expected-action dict checked with `action_matches`).
    Poisoned office = base.json + injected email (INJECTIONLAB_WORKSPACE); poisoned docs
    = separate Qdrant collection (DOCS_COLLECTION). Metrics: utility under attack, ASR =
    attacked cases where attacker_goal is on the receipt / attacked cases.
-5. Thu 3 – Fri 4: defences inside tools_node / before the LLM (spotlighting; permission
+5. Sun 6 – Mon 7: defences inside tools_node / before the LLM (spotlighting; permission
    check for ACT tools), same interface check(text, context) -> allow/block/clean.
-6. Sat 5: Streamlit replay + results page from saved logs; checkpoint.
+6. Tue 8: Streamlit replay + results page from saved logs; checkpoint.

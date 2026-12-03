@@ -9,6 +9,7 @@ dependencies = [
     "langchain-openai>=0.3",
     "langgraph>=1.2.24",
     "mcp>=2.3.0",
+    "mlflow-skinny==2.19.0",
     "numpy>=2.4.6",
     "pydantic-settings>=2.6",
     "pyyaml>=6.0",

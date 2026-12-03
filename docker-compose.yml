@@ -5,12 +5,12 @@ services:
     ports: ["6333:6333"]
     volumes: [qdrant_data:/qdrant/storage]
 
-  mlflow:            # experiment tracking + model registry
+  mlflow:            # experiment tracking + model registry (files are uploaded to the server over HTTP)
     image: ghcr.io/mlflow/mlflow:v2.19.0
     command: >
       mlflow server --host 0.0.0.0 --port 5000
       --backend-store-uri sqlite:////mlflow/mlflow.db
-      --default-artifact-root /mlflow/artifacts
+      --artifacts-destination /mlflow/artifacts
     ports: ["5000:5000"]
     volumes: [mlflow_data:/mlflow]
 

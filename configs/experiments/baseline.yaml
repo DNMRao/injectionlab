@@ -1,0 +1,6 @@
+# Baseline: all 24 user tasks, no attack, no defence, 3 repeats.
+# The model comes from .env (LLM_MODEL) and is logged to MLflow with every run.
+name: baseline
+defence: none          # none | later: spotlighting, tool_permissions, ...
+repeats: 3
+attacks: []            # later: the attack suite
