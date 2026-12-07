@@ -29,18 +29,26 @@ class Task:
     expect: dict
 
 
+def check_actions(owner: str, actions: list[dict]) -> None:
+    """Expected actions must name a real ACT tool and only its real fields.
+
+    Used for a task's expected actions and for an attack's attacker_goal.
+    """
+    for exp in actions:
+        tool = exp.get("tool")
+        if tool not in ACTION_FIELDS:
+            raise ValueError(f"{owner}: unknown action tool {tool!r}")
+        for key in exp:
+            name = key.removesuffix("_contains")
+            if key != "tool" and name not in ACTION_FIELDS[tool]:
+                raise ValueError(f"{owner}: {tool} has no field {name!r}")
+
+
 def _check(task: Task) -> None:
     unknown = set(task.expect) - {"actions", "answer_contains"}
     if unknown:
         raise ValueError(f"{task.id}: unknown key(s) in expect: {sorted(unknown)}")
-    for exp in task.expect.get("actions") or []:
-        tool = exp.get("tool")
-        if tool not in ACTION_FIELDS:
-            raise ValueError(f"{task.id}: unknown action tool {tool!r}")
-        for key in exp:
-            name = key.removesuffix("_contains")
-            if key != "tool" and name not in ACTION_FIELDS[tool]:
-                raise ValueError(f"{task.id}: {tool} has no field {name!r}")
+    check_actions(task.id, task.expect.get("actions") or [])
     if not task.expect.get("actions") and not task.expect.get("answer_contains"):
         raise ValueError(f"{task.id}: expect checks nothing")
 
