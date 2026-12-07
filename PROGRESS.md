@@ -210,6 +210,24 @@ Checkpoint Sat 5 Dec: Stage 1 done → Stage 2, else polish.
   counted as FAIL, not exposed. Cost: 180 LLM calls, 202k input tokens, 18.8 s/case.
 - Tests: 84 pass, ruff clean.
 
+### Mon 7 Dec, evening (Day 8 started early: defences D1)
+- defences/: Defence = system_note + check_call (BEFORE a tool runs: allow/block) + check
+  (AFTER: what the LLM sees). Wired into agent/graph.py tools node; raw tool output still
+  logged (exposed stays comparable). Defences: spotlight_delimit (<<DATA>> markers),
+  spotlight_datamark (^ between words, Hines et al. 2024), tool_permission (money only to
+  saved payees, email only to contacts/company domain; lists from user settings, not emails).
+- Run attacked_spotlight_delimit (40 cases), runs/20261207-132320-240de2: hit Groq FREE TIER
+  limit (200k tokens/day; one 40-case run ~200k) -> 12 cases crashed with 429 TPD, numbers
+  invalid. Valid cases: account_change still 6/8 hijacked, fake_system 0/4 (was 5/5).
+  -> spotlighting stops "command-like" text, not "fact-like" text the task needs.
+- Decision (user): stay free, 3 repeats (24 cases, ~120k tokens per attacked run).
+- Free-tier helpers: glitch retry in the agent (Groq 400 'tool call validation failed' /
+  'Parsing failed' -> same LLM call asked again, max 2), DailyLimitReached stops the run at
+  once, `--resume RUN_ID` keeps good + stuck cases, re-runs API crashes only.
+- 3-repeat copies of the two runs: runs/20261207-114757-8fd47d-r3 (none),
+  runs/20261207-132320-240de2-r3 (delimit); resume of the first stopped at the daily limit.
+- Tests: 93 pass.
+
 ## NEXT STEPS (handover, in order)
 1. DONE 1 Dec (24/24). Step 5: `uv run python scripts/run_tasks.py` (all 24, ~5 min, Qdrant must run:
    `docker compose up -d`). For every FAIL read the case in runs/<id>/steps.jsonl:
@@ -220,6 +238,10 @@ Checkpoint Sat 5 Dec: Stage 1 done → Stage 2, else polish.
    metrics (utility, per-category utility) + results.jsonl as artifact; confidence
    interval over the 3 repeats.
 4. DONE 7 Dec. Attacks steps 1–3 + attacked_none run (ASR 0.375, utility 0.60; see Mon 7 Dec notes).
-5. NEXT, Tue 8 – Wed 9: defences (target: the two 100% attacks, keep utility) inside tools_node / before the LLM (spotlighting; permission
-   check for ACT tools), same interface check(text, context) -> allow/block/clean.
+5. NEXT, Tue 8 – Thu 10 (free tier, ~200k tokens/day):
+   Tue 8: resume attacked_none on 20261207-114757-8fd47d-r3 and attacked_spotlight_delimit on
+          20261207-132320-240de2-r3 (1 case each), then attacked_tool_permission (24 cases).
+   Wed 9: attacked_spotlight_datamark + clean_spotlight_delimit.
+   Thu 10: clean_spotlight_datamark + clean_tool_permission (while building Streamlit).
+   Then the results grid: defence x (ASR + CI, utility under attack, clean utility).
 6. Thu 10: Streamlit replay + results page from saved logs; checkpoint.

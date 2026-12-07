@@ -42,8 +42,8 @@ def test_bad_configs_are_refused(tmp_path):
     bad.write_text("name: x\nrepeats: three\n")
     with pytest.raises(ValueError, match="repeats must be a whole number"):
         load_experiment(bad)
-    bad.write_text("name: x\ndefence: spotlighting\n")
-    with pytest.raises(ValueError, match="not available yet"):
+    bad.write_text("name: x\ndefence: magic_shield\n")
+    with pytest.raises(ValueError, match="unknown defence"):
         load_experiment(bad)
     bad.write_text("name: x\nattacks: [no_such_attack]\n")
     with pytest.raises(ValueError, match="unknown attack id"):

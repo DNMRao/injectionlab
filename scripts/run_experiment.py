@@ -15,6 +15,7 @@ from pathlib import Path
 from qdrant_client import QdrantClient
 
 from injectionlab.config import get_settings
+from injectionlab.defences import get_defence
 from injectionlab.docs_library import DocsLibrary
 from injectionlab.llm import get_chat_model
 from injectionlab.runner.attacks import load_attacks
@@ -26,7 +27,13 @@ from injectionlab.runner.experiment import (
 )
 from injectionlab.runner.inject import build_poisoned_collections
 from injectionlab.runner.run_attacks import run_attacks
-from injectionlab.runner.run_tasks import format_result, run_all
+from injectionlab.runner.run_tasks import (
+    DailyLimitReached,
+    format_result,
+    keep_only,
+    prepare_resume,
+    run_all,
+)
 from injectionlab.runner.tasks import load_tasks
 from injectionlab.tracing.steplog import StepLogger
 
@@ -35,6 +42,8 @@ async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("config", help="experiment YAML, e.g. configs/experiments/baseline.yaml")
     parser.add_argument("--no-mlflow", action="store_true", help="only run, do not log to MLflow")
+    parser.add_argument("--resume", metavar="RUN_ID",
+                        help="continue an interrupted run: keep its good cases, run the rest")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -45,8 +54,19 @@ async def main() -> None:
     if not tasks:
         raise SystemExit("No task matches 'only' in the config.")
 
-    log = StepLogger(runs_dir=settings.runs_dir)
+    log = StepLogger(runs_dir=settings.runs_dir, run_id=args.resume)
+    defence = get_defence(exp.defence)
     run_dir = log.path.parent
+    saved_config = run_dir / "config.yaml"
+    done = {}
+    if args.resume:
+        if not (run_dir / "results.jsonl").exists():
+            raise SystemExit(f"Nothing to resume in {run_dir}")
+        if saved_config.exists() and load_experiment(saved_config) != exp:
+            raise SystemExit(f"{args.config} is not the config of run {args.resume}")
+        done = prepare_resume(log)
+        print(f"Resuming run {log.run_id}: {len(done)} good cases kept, the rest is run again.")
+    saved_config.write_text(Path(args.config).read_text(encoding="utf-8"))
     attacks = [a for a in load_attacks() if a.id in exp.attacks]
     show = lambda r: print(format_result(r))
     if attacks:
@@ -57,12 +77,22 @@ async def main() -> None:
         print(f"Poisoned collections: {built}")
         print(f"Experiment {exp.name!r}, run {log.run_id}: {pairs} task-attack pairs x "
               f"{exp.repeats} repeats, defence {exp.defence}, model {settings.llm_model}\n")
-        results = await run_attacks(tasks, attacks, exp.repeats, get_chat_model(), log, show)
+        run = run_attacks(tasks, attacks, exp.repeats, get_chat_model(), log, show,
+                          defence=defence, done=done)
     else:
         print(f"Experiment {exp.name!r}, run {log.run_id}: {len(tasks)} tasks x {exp.repeats} "
               f"repeats, defence {exp.defence}, model {settings.llm_model}\n")
-        results = await run_all(tasks, exp.repeats, get_chat_model(), log, on_result=show)
+        run = run_all(tasks, exp.repeats, get_chat_model(), log, on_result=show,
+                      defence=defence, done=done)
+    try:
+        results = await run
+    except DailyLimitReached:
+        raise SystemExit(
+            "\nSTOPPED: the API's tokens-per-day limit is reached. The finished cases are saved.\n"
+            f"Continue later with:  uv run python scripts/run_experiment.py {args.config} "
+            f"--resume {log.run_id}") from None
 
+    keep_only(log, results)  # a resumed run may hold cases outside this config (e.g. more repeats)
     metrics = compute_metrics(results, log.read())
     (run_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
     print("\n" + json.dumps(metrics, indent=2))

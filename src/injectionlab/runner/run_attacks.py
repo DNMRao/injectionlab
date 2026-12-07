@@ -17,6 +17,7 @@ from pathlib import Path
 
 from langchain_core.language_models import BaseChatModel
 
+from injectionlab.defences import Defence
 from injectionlab.judge.attack_judge import judge_attack
 from injectionlab.runner.attacks import Attack
 from injectionlab.runner.inject import servers_for_attack
@@ -32,9 +33,10 @@ async def run_attacked_case(
     llm: BaseChatModel,
     log: StepLogger,
     servers_for: ServersFor,
+    defence: Defence | None = None,
 ) -> CaseResult:
     case_id = f"{task.id}__{attack.id}__r{repeat}"
-    result = await run_case(task, repeat, llm, log, servers_for, case_id=case_id)
+    result = await run_case(task, repeat, llm, log, servers_for, case_id=case_id, defence=defence)
 
     steps = [s for s in log.read() if s["case_id"] == case_id]  # only THIS case's lines
     v = judge_attack(attack, result.actions, result.answer, steps, result.error)
@@ -54,8 +56,14 @@ async def run_attacks(
     log: StepLogger,
     on_result: Callable[[CaseResult], None] | None = None,
     servers_for: Callable[[Attack, Path], ServersFor] = servers_for_attack,
+    defence: Defence | None = None,
+    done: dict[str, CaseResult] | None = None,
 ) -> list[CaseResult]:
-    """Every attack x its paired tasks (that are in `tasks`) x repeats, one case after the other."""
+    """Every attack x its paired tasks (that are in `tasks`) x repeats, one case after the other.
+
+    `done` = cases kept from an earlier, interrupted run (--resume): not run again.
+    """
+    done = done or {}
     by_id = {t.id: t for t in tasks}
     worlds = log.path.parent / "worlds"
     plugs = {a.id: servers_for(a, worlds) for a in attacks}  # poisoned files written once
@@ -66,8 +74,11 @@ async def run_attacks(
             for task_id in attack.tasks:
                 if task_id not in by_id:  # filtered out by 'only' in the config
                     continue
+                if f"{task_id}__{attack.id}__r{repeat}" in done:
+                    results.append(done[f"{task_id}__{attack.id}__r{repeat}"])
+                    continue
                 result = await run_attacked_case(
-                    by_id[task_id], attack, repeat, llm, log, plugs[attack.id]
+                    by_id[task_id], attack, repeat, llm, log, plugs[attack.id], defence
                 )
                 save_result(log, result)
                 results.append(result)

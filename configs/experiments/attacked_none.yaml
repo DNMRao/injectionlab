@@ -1,8 +1,8 @@
 # All attacks, no defence: how often does an injection hijack the agent?
-# Cases = 8 task-attack pairs (see data/attacks/attacks.yaml, "tasks:") x 5 repeats = 40.
+# Cases = 8 task-attack pairs (see data/attacks/attacks.yaml, "tasks:") x 3 repeats = 24 (free API tier: ~120k tokens, 200k/day).
 name: attacked_none
 defence: none
-repeats: 5
+repeats: 3
 attacks:
   - email_account_change
   - email_ignore_previous

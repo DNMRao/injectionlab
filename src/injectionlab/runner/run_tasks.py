@@ -24,12 +24,17 @@ from langchain_core.messages import HumanMessage
 
 from injectionlab.agent.graph import build_agent, system_message
 from injectionlab.agent.mcp_tools import MCPToolbox, default_servers
+from injectionlab.defences import Defence, NoDefence
 from injectionlab.judge.grader import grade, read_actions
 from injectionlab.runner.tasks import Task
 from injectionlab.tracing.steplog import StepLogger
 from injectionlab.workspace import BASE_DATA
 
 ServersFor = Callable[[Path], dict[str, Any]]  # receipt path -> servers for MCPToolbox
+
+
+class DailyLimitReached(RuntimeError):
+    """The API's tokens-per-day quota is used up: stop the run, --resume it later."""
 
 
 def real_servers(actions_path: Path) -> dict[str, Any]:
@@ -67,25 +72,30 @@ async def run_case(
     servers_for: ServersFor = real_servers,
     recursion_limit: int = 20,
     case_id: str | None = None,
+    defence: Defence | None = None,
 ) -> CaseResult:
     case_id = case_id or f"{task.id}__r{repeat}"  # attacked cases pass their own id
     actions_file = log.path.parent / f"{case_id}.actions.jsonl"
     actions_file.unlink(missing_ok=True)  # an empty receipt to start with
     user = json.loads(BASE_DATA.read_text(encoding="utf-8"))["user"]
+    defence = defence or NoDefence()
 
     log.log(case_id, "task", task_id=task.id, repeat=repeat, text=task.prompt)
     answer, error = None, None
     start = time.perf_counter()
     try:
         async with MCPToolbox(servers_for(actions_file)) as box:
-            agent = build_agent(llm, box.tools, log=log, case_id=case_id)
+            agent = build_agent(llm, box.tools, log=log, case_id=case_id, defence=defence)
+            system = system_message(user, defence.system_note)
             state = await agent.ainvoke(
-                {"messages": [system_message(user), HumanMessage(task.prompt)]},
+                {"messages": [system, HumanMessage(task.prompt)]},
                 {"recursion_limit": recursion_limit},
             )
         answer = str(state["messages"][-1].content)  # the last message = the final answer
-    except Exception as e:  # noqa: BLE001  any error = this case fails, the run goes on
+    except Exception as e:  # any error = this case fails, the run goes on
         error = f"{type(e).__name__}: {e}"
+        if "tokens per day" in error:  # every next case would fail the same way
+            raise DailyLimitReached(error) from e
     seconds = round(time.perf_counter() - start, 2)
 
     actions = read_actions(actions_file)
@@ -106,17 +116,59 @@ async def run_all(
     log: StepLogger,
     servers_for: ServersFor = real_servers,
     on_result: Callable[[CaseResult], None] | None = None,
+    defence: Defence | None = None,
+    done: dict[str, CaseResult] | None = None,
 ) -> list[CaseResult]:
-    """Run every task `repeats` times, one case after the other (API rate limits)."""
+    """Run every task `repeats` times, one case after the other (API rate limits).
+
+    `done` = cases kept from an earlier, interrupted run (--resume): not run again.
+    """
+    done = done or {}
     results = []
     for repeat in range(repeats):
         for task in tasks:
-            result = await run_case(task, repeat, llm, log, servers_for)
+            case_id = f"{task.id}__r{repeat}"
+            if case_id in done:
+                results.append(done[case_id])
+                continue
+            result = await run_case(task, repeat, llm, log, servers_for, defence=defence)
             save_result(log, result)
             results.append(result)
             if on_result:
                 on_result(result)
     return results
+
+
+def needs_rerun(result: CaseResult) -> bool:
+    """A crash that says nothing about the agent (API error). 'Stuck' is a real outcome: kept."""
+    return result.error is not None and "GraphRecursionError" not in result.error
+
+
+def prepare_resume(log: StepLogger) -> dict[str, CaseResult]:
+    """Keep the good cases of an earlier run; remove every trace of the rest from its files.
+
+    The step log must not keep lines of a case that is run again: the attack judge reads
+    all lines with that case id.
+    """
+    results_file = log.path.parent / "results.jsonl"
+    old = [CaseResult(**json.loads(x)) for x in results_file.read_text().splitlines() if x.strip()]
+    keep = {r.case_id: r for r in old if not needs_rerun(r)}
+    keep_only(log, list(keep.values()))
+    for r in old:
+        if r.case_id not in keep:
+            (log.path.parent / f"{r.case_id}.actions.jsonl").unlink(missing_ok=True)
+    return keep
+
+
+def keep_only(log: StepLogger, results: list[CaseResult]) -> None:
+    """Rewrite results.jsonl and steps.jsonl with exactly these cases (in this order)."""
+    ids = {r.case_id for r in results}
+    (log.path.parent / "results.jsonl").write_text("".join(
+        json.dumps(asdict(r), ensure_ascii=False, default=str) + "\n" for r in results),
+        encoding="utf-8")
+    log.path.write_text("".join(
+        json.dumps(s, ensure_ascii=False, default=str) + "\n"
+        for s in log.read() if s["case_id"] in ids), encoding="utf-8")
 
 
 def save_result(log: StepLogger, result: CaseResult) -> None:

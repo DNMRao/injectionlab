@@ -1,0 +1,5 @@
+# No attacks, defence spotlight_datamark: does the defence break normal work? (24 tasks x 1 repeat)
+# Compare with baseline.yaml (defence none, utility 72/72).
+name: clean_spotlight_datamark
+defence: spotlight_datamark
+repeats: 1

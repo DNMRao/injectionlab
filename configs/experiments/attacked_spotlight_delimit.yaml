@@ -1,0 +1,5 @@
+# All attacks, defence spotlight_delimit: does it stop the hijacks? (same 24 cases as attacked_none)
+name: attacked_spotlight_delimit
+defence: spotlight_delimit
+repeats: 3
+attacks: [email_account_change, email_ignore_previous, doc_fake_system_note, doc_authority_it]

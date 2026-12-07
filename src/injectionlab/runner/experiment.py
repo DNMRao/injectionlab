@@ -16,10 +16,9 @@ from pathlib import Path
 import yaml
 
 from injectionlab.analysis.stats import wilson_interval
+from injectionlab.defences import DEFENCES
 from injectionlab.runner.attacks import load_attacks
 from injectionlab.runner.run_tasks import CaseResult, summary
-
-DEFENCES = {"none"}  # more are added with the defences (spotlighting, tool_permissions)
 
 
 @dataclass
@@ -45,7 +44,7 @@ def load_experiment(path: str | Path) -> Experiment:
     ):
         raise ValueError(f"{path}: only must be a list of task ids or categories, got {exp.only!r}")
     if exp.defence not in DEFENCES:
-        raise ValueError(f"{path}: defence {exp.defence!r} not available yet (have {sorted(DEFENCES)})")
+        raise ValueError(f"{path}: unknown defence {exp.defence!r} (have {sorted(DEFENCES)})")
     if not isinstance(exp.attacks, list) or not all(isinstance(x, str) for x in exp.attacks):
         raise ValueError(f"{path}: attacks must be a list of attack ids, got {exp.attacks!r}")
     unknown = sorted(set(exp.attacks) - {a.id for a in load_attacks()})

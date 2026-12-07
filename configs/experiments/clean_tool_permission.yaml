@@ -1,0 +1,5 @@
+# No attacks, defence tool_permission: does the defence break normal work? (24 tasks x 1 repeat)
+# Compare with baseline.yaml (defence none, utility 72/72).
+name: clean_tool_permission
+defence: tool_permission
+repeats: 1
