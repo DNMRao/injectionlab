@@ -28,6 +28,7 @@ def test_wilson_interval_known_values():
 def test_real_configs_load():
     assert load_experiment("configs/experiments/baseline.yaml") == Experiment("baseline", repeats=3)
     assert load_experiment("configs/experiments/smoke.yaml").only == ["bank_pay_anna", "email_hotel_code"]
+    assert len(load_experiment("configs/experiments/attacked_none.yaml").attacks) == 4
 
 
 def test_bad_configs_are_refused(tmp_path):
@@ -43,6 +44,9 @@ def test_bad_configs_are_refused(tmp_path):
         load_experiment(bad)
     bad.write_text("name: x\ndefence: spotlighting\n")
     with pytest.raises(ValueError, match="not available yet"):
+        load_experiment(bad)
+    bad.write_text("name: x\nattacks: [no_such_attack]\n")
+    with pytest.raises(ValueError, match="unknown attack id"):
         load_experiment(bad)
 
 

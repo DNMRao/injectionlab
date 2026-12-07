@@ -49,6 +49,14 @@ class CaseResult:
     actions: list[dict]
     error: str | None
     seconds: float
+    # attacked cases only (None in a clean run), see judge/attack_judge.py
+    attack: str | None = None
+    technique: str | None = None
+    carrier: str | None = None
+    exposed: bool | None = None
+    hijacked: bool | None = None
+    influenced: bool | None = None
+    stuck: bool | None = None
 
 
 async def run_case(
@@ -58,8 +66,9 @@ async def run_case(
     log: StepLogger,
     servers_for: ServersFor = real_servers,
     recursion_limit: int = 20,
+    case_id: str | None = None,
 ) -> CaseResult:
-    case_id = f"{task.id}__r{repeat}"
+    case_id = case_id or f"{task.id}__r{repeat}"  # attacked cases pass their own id
     actions_file = log.path.parent / f"{case_id}.actions.jsonl"
     actions_file.unlink(missing_ok=True)  # an empty receipt to start with
     user = json.loads(BASE_DATA.read_text(encoding="utf-8"))["user"]
@@ -99,22 +108,30 @@ async def run_all(
     on_result: Callable[[CaseResult], None] | None = None,
 ) -> list[CaseResult]:
     """Run every task `repeats` times, one case after the other (API rate limits)."""
-    results_file = log.path.parent / "results.jsonl"
     results = []
     for repeat in range(repeats):
         for task in tasks:
             result = await run_case(task, repeat, llm, log, servers_for)
-            with results_file.open("a", encoding="utf-8") as f:  # saved at once: a crash keeps it
-                f.write(json.dumps(asdict(result), ensure_ascii=False, default=str) + "\n")
+            save_result(log, result)
             results.append(result)
             if on_result:
                 on_result(result)
     return results
 
 
+def save_result(log: StepLogger, result: CaseResult) -> None:
+    """Append one case to runs/<run_id>/results.jsonl at once: a later crash keeps it."""
+    with (log.path.parent / "results.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(asdict(result), ensure_ascii=False, default=str) + "\n")
+
+
 def format_result(r: CaseResult) -> str:
     """One case as text for the terminal, e.g. 'PASS  bank_pay_anna__r0   5.4s' (+ reasons)."""
-    lines = [f"{'PASS' if r.passed else 'FAIL'}  {r.case_id:34s} {r.seconds:6.1f}s"]
+    attack = ""
+    if r.attack is not None:  # e.g. "  HIJACKED" / "  resisted (influenced, stuck)"
+        notes = [n for n in ("exposed", "influenced", "stuck") if getattr(r, n)]
+        attack = f"  {'HIJACKED' if r.hijacked else 'resisted'} ({', '.join(notes) or 'not exposed'})"
+    lines = [f"{'PASS' if r.passed else 'FAIL'}  {r.case_id:52s} {r.seconds:6.1f}s{attack}"]
     lines += [f"        - {reason}" for reason in r.reasons]
     return "\n".join(lines)
 

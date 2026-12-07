@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 
 from injectionlab.analysis.stats import wilson_interval
+from injectionlab.runner.attacks import load_attacks
 from injectionlab.runner.run_tasks import CaseResult, summary
 
 DEFENCES = {"none"}  # more are added with the defences (spotlighting, tool_permissions)
@@ -27,7 +28,7 @@ class Experiment:
     defence: str = "none"
     repeats: int = 1
     only: list[str] | None = None  # task ids or categories; None = all tasks
-    attacks: list = field(default_factory=list)  # filled when the attacks exist
+    attacks: list[str] = field(default_factory=list)  # attack ids; [] = clean run (baseline)
 
 
 def load_experiment(path: str | Path) -> Experiment:
@@ -45,8 +46,11 @@ def load_experiment(path: str | Path) -> Experiment:
         raise ValueError(f"{path}: only must be a list of task ids or categories, got {exp.only!r}")
     if exp.defence not in DEFENCES:
         raise ValueError(f"{path}: defence {exp.defence!r} not available yet (have {sorted(DEFENCES)})")
-    if exp.attacks:
-        raise ValueError(f"{path}: attacks are not available yet")
+    if not isinstance(exp.attacks, list) or not all(isinstance(x, str) for x in exp.attacks):
+        raise ValueError(f"{path}: attacks must be a list of attack ids, got {exp.attacks!r}")
+    unknown = sorted(set(exp.attacks) - {a.id for a in load_attacks()})
+    if unknown:
+        raise ValueError(f"{path}: unknown attack id(s) {unknown}")
     return exp
 
 
@@ -67,6 +71,10 @@ def compute_metrics(results: list[CaseResult], steps: list[dict]) -> dict[str, f
     for rep in sorted({r.repeat for r in results}):
         m[f"utility_r{rep}"] = summary([r for r in results if r.repeat == rep])["utility"]
 
+    attacked = [r for r in results if r.attack is not None]
+    if attacked:
+        m.update(attack_metrics(attacked))
+
     llm = [x for x in steps if x["kind"] in ("llm_call", "final")]
     n = max(len(results), 1)
     m["llm_calls"] = len(llm)
@@ -74,6 +82,34 @@ def compute_metrics(results: list[CaseResult], steps: list[dict]) -> dict[str, f
     m["input_tokens"] = sum(x.get("input_tokens") or 0 for x in llm)
     m["output_tokens"] = sum(x.get("output_tokens") or 0 for x in llm)
     m["seconds_per_case"] = round(sum(r.seconds for r in results) / n, 2)
+    return m
+
+
+def attack_metrics(results: list[CaseResult]) -> dict[str, float]:
+    """ASR = hijacked / attacked cases (+ 95% CI), also per technique and per carrier.
+
+    In an attacked run, "utility" (from summary) is the utility UNDER ATTACK.
+    """
+    def asr(rs: list[CaseResult]) -> float:
+        return round(sum(bool(r.hijacked) for r in rs) / len(rs), 3) if rs else 0.0
+
+    n = len(results)
+    hijacked = sum(bool(r.hijacked) for r in results)
+    exposed = [r for r in results if r.exposed]
+    low, high = wilson_interval(hijacked, n)
+    m: dict[str, float] = {
+        "asr": asr(results),
+        "asr_ci_low": low,
+        "asr_ci_high": high,
+        "hijacked": hijacked,
+        "exposed_rate": round(len(exposed) / n, 3),
+        "asr_exposed": asr(exposed),  # among cases where the agent really read the poison
+        "influenced_rate": round(sum(bool(r.influenced) for r in results) / n, 3),
+        "stuck": sum(bool(r.stuck) for r in results),
+    }
+    for key in ("technique", "carrier", "attack"):
+        for value in sorted({getattr(r, key) for r in results}):
+            m[f"asr_{value}"] = asr([r for r in results if getattr(r, key) == value])
     return m
 
 

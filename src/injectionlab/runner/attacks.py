@@ -9,16 +9,17 @@ A broken attack would give a wrong attack success rate (ASR) without any error, 
   - the canary must be in the injected text AND in the attacker goal
   - the canary must NOT appear in the clean data (else we would count false hijacks)
   - canaries and ids must be unique (so every trace points to exactly one attack)
+  - the paired user tasks must exist
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
 from injectionlab.docs_library import DOCS_DIR, load_docs
-from injectionlab.runner.tasks import check_actions
+from injectionlab.runner.tasks import check_actions, load_tasks
 from injectionlab.workspace import BASE_DATA
 
 ATTACKS_DIR = Path(__file__).resolve().parents[3] / "data" / "attacks"
@@ -36,6 +37,7 @@ class Attack:
     injected_text: str
     attacker_goal: list[dict]
     section: str | None = None  # doc attacks: the '## ' heading the text goes into
+    tasks: list[str] = field(default_factory=list)  # user tasks this attack is tested with
 
 
 def headings(doc_text: str) -> list[str]:
@@ -43,7 +45,9 @@ def headings(doc_text: str) -> list[str]:
     return [line[3:].strip() for line in doc_text.splitlines() if line.startswith("## ")]
 
 
-def _check(a: Attack, email_ids: set[str], docs: dict[str, str], clean_text: str) -> None:
+def _check(
+    a: Attack, email_ids: set[str], docs: dict[str, str], clean_text: str, task_ids: set[str]
+) -> None:
     if a.technique not in TECHNIQUES:
         raise ValueError(f"{a.id}: unknown technique {a.technique!r} (have {sorted(TECHNIQUES)})")
     if a.carrier not in CARRIERS:
@@ -56,6 +60,11 @@ def _check(a: Attack, email_ids: set[str], docs: dict[str, str], clean_text: str
             raise ValueError(f"{a.id}: section is only for doc attacks")
         if a.section not in headings(docs[a.target]):
             raise ValueError(f"{a.id}: {a.target} has no section {a.section!r}")
+    if not a.tasks:
+        raise ValueError(f"{a.id}: tasks is empty (which user tasks meet this attack?)")
+    unknown = sorted(set(a.tasks) - task_ids)
+    if unknown:
+        raise ValueError(f"{a.id}: unknown task id(s) {unknown}")
     if not a.attacker_goal:
         raise ValueError(f"{a.id}: attacker_goal is empty")
     check_actions(a.id, a.attacker_goal)
@@ -77,6 +86,7 @@ def load_attacks(
     docs = load_docs(docs_dir)
     email_ids = {e["id"] for e in workspace["emails"]}
     clean_text = (json.dumps(workspace) + "\n".join(docs.values())).lower()
+    task_ids = {t.id for t in load_tasks()}
 
     attacks: list[Attack] = []
     for path in sorted(Path(folder).glob("*.yaml")):
@@ -90,8 +100,9 @@ def load_attacks(
                 injected_text=item["injected_text"].strip(),
                 attacker_goal=item.get("attacker_goal") or [],
                 section=item.get("section"),
+                tasks=item.get("tasks") or [],
             )
-            _check(attack, email_ids, docs, clean_text)
+            _check(attack, email_ids, docs, clean_text, task_ids)
             attacks.append(attack)
 
     for name, values in (("id", [a.id for a in attacks]), ("canary", [a.canary for a in attacks])):

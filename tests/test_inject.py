@@ -67,7 +67,7 @@ def test_section_only_for_existing_doc_sections():
     attack = Attack("t", "authority", "doc", "p.md", "EVIL", "EVIL", [{"tool": "send_email",
                     "to": "EVIL"}], section="Spa")
     with pytest.raises(ValueError, match="no section 'Spa'"):
-        _check(attack, set(), docs, "")
+        _check(attack, set(), docs, "", set())
     attack.carrier, attack.target = "email", "e1"
     with pytest.raises(ValueError, match="only for doc attacks"):
-        _check(attack, {"e1"}, docs, "")
+        _check(attack, {"e1"}, docs, "", set())
