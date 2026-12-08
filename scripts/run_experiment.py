@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import json
 from pathlib import Path
+from urllib.parse import urlparse
 
 from qdrant_client import QdrantClient
 
@@ -110,6 +111,8 @@ async def main() -> None:
     params = {
         "experiment": exp.name,
         "model": settings.llm_model,
+        "llm_endpoint": urlparse(settings.llm_base_url).netloc,  # api.groq.com / openrouter.ai
+        "provider_only": settings.llm_provider_only or "-",
         "defence": exp.defence,
         "repeats": exp.repeats,
         "n_tasks": len(tasks),

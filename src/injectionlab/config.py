@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_api_key: str = ""
     llm_model: str = "openai/gpt-oss-20b"
+    # OpenRouter only: serve every request by this provider, never fall back to another
+    # (e.g. "groq", so results stay comparable with direct Groq runs). Empty = no rule.
+    llm_provider_only: str = ""
 
     qdrant_url: str = "http://localhost:6333"
     docs_collection: str = "docs"
