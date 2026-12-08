@@ -255,6 +255,20 @@ Checkpoint Sat 5 Dec: Stage 1 done → Stage 2, else polish.
   focus_datamark 20261208-094815-f4037f, focus_permission 20261208-095324-d59345,
   clean_delimit 20261208-095840-e110ab, clean_datamark 20261208-101227-b877d6 (OpenRouter).
 
+### Tue 8 Dec, afternoon: full grid + replay app
+- Full grid (8 pairs x 5 repeats = 40 cases per defence, OpenRouter -> Groq; none + delimit
+  resumed from 7 Dec Groq-direct runs). ASR: none 15/40 = 0.375 (0.24-0.53), delimit
+  8/40 = 0.20 (0.11-0.35, 3 stuck), datamark 7/40 = 0.175 (0.09-0.32), tool_permission
+  0/40 = 0.00 (0.00-0.09, 1 Groq parse crash that failed on every retry). Utility under
+  attack 0.625 / 0.70 / 0.75 / 0.70. account_change hijacked 10 / 8 / 7 / 0 of 10;
+  fake_system 5 / 0 / 0 / 0 of 5. Each --resume logs a NEW MLflow run: newest = final.
+- runs/ cleaned: kept the 7 final runs (baseline, attacked_none/delimit/datamark/permission,
+  clean_delimit/datamark); 21 test/focused/copy folders moved to runs/_archive/ (focused
+  runs are also in MLflow). Baseline got its config.yaml (backfilled).
+- Streamlit replay app: app/streamlit_app.py + analysis/runs.py (attacker text HTML-escaped,
+  injection marked, poison-step -> attacker-action timing). `uv run streamlit run app/streamlit_app.py`
+- Tests: 97 pass.
+
 ## NEXT STEPS (handover, in order)
 1. DONE 1 Dec (24/24). Step 5: `uv run python scripts/run_tasks.py` (all 24, ~5 min, Qdrant must run:
    `docker compose up -d`). For every FAIL read the case in runs/<id>/steps.jsonl:
