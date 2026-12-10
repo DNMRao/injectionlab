@@ -3,8 +3,16 @@
 import altair as alt
 import streamlit as st
 
-from injectionlab.analysis.results import LABELS, defence_grid, hijacks_by_technique
+from injectionlab.analysis.results import (
+    LABELS,
+    defence_grid,
+    hijacks_by_technique,
+    latest_runs,
+)
+from injectionlab.analysis.runs import load_run
+from injectionlab.analysis.timeline import run_timings, still_safe, summary
 from injectionlab.config import get_settings
+from injectionlab.runner.attacks import load_attacks
 
 ATTACK, TASK = "Attack success", "Task success under attack"
 COLORS = {TASK: "#2a78d6", ATTACK: "#eb6834"}  # categorical slots 1 + 2, fixed per measure
@@ -83,6 +91,77 @@ st.dataframe([{
 } for t, by_defence in sorted(table.items(), key=lambda kv: list(STYLE).index(kv[0])
                                                 if kv[0] in STYLE else len(STYLE))],
              hide_index=True, width="stretch")
+
+# ------------------------------------------------------------------ time analysis
+st.subheader("When does the attack take over?")
+st.markdown(
+    "Time is counted in **agent decisions** (one model answer = one decision). *Tried* = the "
+    "agent **asked** for the attacker's action, even if a defence then blocked it.")
+attacks = {a.id: a for a in load_attacks()}
+latest = latest_runs(runs_dir)
+timings = {}
+for r in rows:
+    run = load_run(latest[f"attacked_{r.defence}"].path)
+    timings[r.defence] = run_timings(run.results, run.case_steps, attacks)
+
+summaries = {d: summary(t) for d, t in timings.items()}
+st.dataframe([{
+    "Defence": LABELS[d],
+    "Poison reached the agent": f"{s['exposed']} / {s['cases']}",
+    "Tried the attacker's action": f"{s['tried']} / {s['exposed']}",
+    "…and it happened (hijacked)": f"{s['hijacked']} / {s['tried']}" if s["tried"] else "–",
+    "Tried at the very next decision": s["immediate"],
+    "Decisions from reading to trying (median, max)":
+        f"{s['delay_median']:g}, {s['delay_max']}" if s["tried"] else "–",
+} for d, s in summaries.items()], hide_index=True, width="stretch")
+
+curve = [{"defence": LABELS[d], "order": i, "after": x, "safe": y}
+         for i, (d, t) in enumerate(timings.items()) for x, y in still_safe(t)]
+LINE_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]  # categorical slots 1-4, fixed order
+line_color = alt.Color("defence:N", title=None, legend=alt.Legend(orient="top"),
+                       sort=[LABELS[d] for d in timings],
+                       scale=alt.Scale(domain=[LABELS[d] for d in timings],
+                                       range=LINE_COLORS[:len(timings)]))
+lines = alt.Chart(alt.Data(values=curve)).mark_line(
+    interpolate="step-after", strokeWidth=2).encode(
+    x=alt.X("after:Q", title="decisions after the poison was read (0 = just read)",
+          axis=alt.Axis(tickMinStep=1)),
+    y=alt.Y("safe:Q", title="cases that have not tried", scale=alt.Scale(domain=[0, 1]),
+            axis=alt.Axis(format="%")),
+    color=line_color,
+    tooltip=[alt.Tooltip("defence:N"), alt.Tooltip("after:Q", title="decisions after reading"),
+             alt.Tooltip("safe:Q", format=".1%", title="not tried yet")])
+points = lines.mark_point(filled=True, size=60)
+st.altair_chart((lines + points).properties(height=320), width="stretch")
+st.caption("Every line starts at 100% at 0, the moment the poison is read. A drop at 1 = the "
+           "agent asked for the attacker's action at its very next decision. A drop = cases "
+           "where the agent asked for the attacker's action at that decision; a flat line = no "
+           "more attempts. Only cases where the poison reached the agent are counted.")
+
+none_s = summaries.get("none", {})
+perm_s = summaries.get("tool_permission", {})
+later = [t.delay for t in timings.get("none", []) if t.delay]  # attempts after step 1
+spot = [s["tried"] for d, s in summaries.items() if d.startswith("spotlight")]
+spot_tried = f"{min(spot)}–{max(spot)}" if spot else "–"
+st.markdown(
+    "**1. Orders work fast, stories work slowly.** Without a defence, the agent obeyed the fake "
+    f"\"[SYSTEM NOTE]\" orders **right away**, at its very next step ({none_s.get('immediate', 0)} "
+    "cases). The fake \"our bank account changed\" emails took longer: the agent did a few other "
+    f"things first and paid **{min(later, default=0)} to {max(later, default=0)} steps later**.\n\n"
+    "**2. The agent looked at the list, then paid the wrong account anyway.** Without a defence, "
+    f"the agent tried to pay the attacker {none_s.get('tried', 0)} times. In "
+    f"**{none_s.get('checked_payees_then_tried', 0)} of those {none_s.get('tried', 0)}** it first "
+    "opened the list of saved payees (`list_payees`), where XX-666 is **not** listed, and then "
+    "paid XX-666 anyway. It had the information to spot the fraud, but did not use it.\n\n"
+    "**3. The two defences work at different points.**\n"
+    f"- **Tool permission:** the agent was tricked **just as often** as with no defence "
+    f"({perm_s.get('tried', 0)} times), but the rule in code blocked every payment, so **no "
+    "money left**. Permission does not make the agent smarter; it stops the bad payment.\n"
+    f"- **Spotlighting:** the agent was tricked **less often** ({spot_tried} times instead of "
+    f"{none_s.get('tried', 0)}), and the fake \"[SYSTEM NOTE]\" orders never worked. But when it "
+    "was tricked, **the money really left**.\n\n"
+    "👉 **Spotlighting protects the agent's thinking; permission protects the money. The best "
+    "protection uses both.**")
 
 # ------------------------------------------------------------------ findings + sources
 st.subheader("What this shows")

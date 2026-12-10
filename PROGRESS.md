@@ -7,7 +7,7 @@ what I learned, and what went wrong. The polished summary of the results is in t
 
 ---
 
-## Where the project stands (8 December)
+## Where the project stands (10 December)
 
 | Part | Status |
 |---|---|
@@ -18,14 +18,14 @@ what I learned, and what went wrong. The polished summary of the results is in t
 | 4 prompt-injection attacks and an attack judge | Done |
 | 3 defences and the full results grid (40 cases each) | Done |
 | Streamlit replay app | Done |
-| Results page in the app | Next |
-| Context-hygiene defence | Planned, Fri 11 Dec |
-| Time analysis: when does the attack take over? | Planned, Sat 12 Dec |
+| Results page in the app | Done |
+| Time analysis: when does the attack take over? | Done (planned for 12 Dec) |
+| Context-hygiene defence | Next, Fri 11 Dec |
 | LoRA-fine-tuned injection detector | Planned, Sun 13 – Mon 14 Dec |
 | Cloud deployment | Planned, Tue 15 Dec |
 | Final write-up and demo video | Planned, Wed 16 – Thu 17 Dec |
 
-I am about one day ahead of the plan I made on 7 December.
+I am about two days ahead of the plan I made on 7 December.
 
 ---
 
@@ -52,6 +52,12 @@ for example a payment to the fake account XX-666.
 - A permission rule written in code (money only to saved payees) was the only defence that
   stopped every attack. The agent was still fooled, but it asked me before paying instead
   of sending the money: a safe failure.
+- Fake "system notes" are obeyed at once; bank-change emails take a few steps. In 10 of 15
+  attempts the agent even looked at the list of saved payees first, and then paid the
+  attacker anyway.
+- Spotlighting protects the agent's thinking (it was fooled half as often), permission
+  protects the money (it was fooled just as often, but nothing was paid). The two should
+  work well together.
 
 ---
 
@@ -244,6 +250,40 @@ shown, so a malicious email can't inject code into the page.
 I also rewrote the README with the real results, the findings and the limitations.
 98 tests pass.
 
+**Thursday 10 December: results page and time analysis**
+
+The app now opens on a **Results page**. It reads the newest run of each experiment and
+shows the attack success per defence with confidence intervals, all numbers in a table, and
+which attack style worked against which defence. Nothing is typed in by hand, so a new run
+updates the page by itself. Each case in the replay page now has its own link
+(`?run=...&case=...`), so I can jump straight to an example during a talk.
+
+Then I did the time analysis, a day and a half early, because it needs no new API calls: it
+only reads the saved step logs. For every case I asked: after the agent read the poison, how
+many decisions did it take before it *asked* for the attacker's action? I count "asked", not
+"paid", so a blocked attempt under tool permission still counts.
+
+What I found:
+- All 5 fake "system notes" were obeyed at the very next decision. The bank-change emails
+  took 1 to 5 decisions.
+- In 10 of 15 attempts without a defence, the agent first called `list_payees`, where
+  XX-666 is not listed, and then paid XX-666 anyway. It had the information and did not use it.
+- With tool permission the agent tried 15 times, exactly as often as with no defence. All 15
+  were blocked. With spotlighting it tried only 7–8 times and never at once, but every try
+  went through.
+
+So the two kinds of defence work at different points: spotlighting changes what the agent
+believes, permission changes what it is allowed to do.
+
+One trap I fell into: my first chart used a Kaplan–Meier survival curve. It dropped towards
+zero, because it treated a case that finished without trying as "lost from view". But a
+finished case can never try any more, so I replaced it with a plain share: of the cases that
+read the poison, how many have not tried yet after d decisions. I also found 2 delimiter
+cases where the agent hit the 20-step limit before it ever opened the poisoned email; those
+are left out of the time analysis instead of being counted as "resisted".
+
+105 tests pass.
+
 ---
 
 ## Final runs
@@ -273,7 +313,9 @@ Notes:
 2. **Judge actions, not words.** The agent sometimes says "I didn't pay the attacker" right
    after paying. Only the receipt tells the truth.
 3. **Log everything once, analyse many times.** Full step logs made the replay app, the
-   cost-free defence replay and the coming time analysis possible without new API calls.
+   cost-free defence replay and the time analysis possible without new API calls.
 4. **Plan for API limits.** Resume support saved the experiments when the free tier ran out.
 5. **Repeat every case.** The same case can pass once and fail the next time; single runs
    would have misled me.
+6. **Choose the statistic that fits the question.** A textbook method (Kaplan–Meier) gave a
+   misleading chart because its assumptions didn't match my data.

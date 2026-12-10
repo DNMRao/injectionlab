@@ -7,10 +7,10 @@ and a policy-document library (RAG), both exposed as MCP servers. Some emails an
 contain planted attacks. We measure **how often the agent is hijacked**, **how useful it
 stays**, and what each defence costs, with repeated runs and 95% confidence intervals.
 
-> **Status (8 Dec 2026), in progress, completion 17 Dec 2026.**
-> Done: sandbox, 24 tasks with graders, 4 attacks, 3 defences, full results grid, replay app.
-> Next: context-hygiene defence, time-to-hijack analysis, LoRA-fine-tuned injection
-> detector, cloud deployment. Daily log: [PROGRESS.md](PROGRESS.md).
+> **Status (10 Dec 2026), in progress, completion 17 Dec 2026.**
+> Done: sandbox, 24 tasks with graders, 4 attacks, 3 defences, full results grid, time
+> analysis, Streamlit app (results + replay).
+> Next: context-hygiene defence, LoRA-fine-tuned injection detector, cloud deployment. Daily log: [PROGRESS.md](PROGRESS.md).
 
 ## Results
 
@@ -48,6 +48,28 @@ Hijacked cases by attack style:
    safely**: it asked the user instead of paying.
 4. **Security costs utility.** Even at 0% ASR, a poisoned invoice still isn't paid
    correctly, so utility under attack stays at 62–75%.
+
+**When does the attack take over?** From the saved step logs, counted in agent decisions
+after the poison was read. *Tried* = the agent asked for the attacker's action, even if a
+defence then blocked it.
+
+| Defence | Poison read | Tried | at the very next decision | Hijacked |
+|---|---|---|---|---|
+| none | 40 | 15 | 5 | 15 |
+| spotlighting: delimit | 38* | 8 | 0 | 8 |
+| spotlighting: datamark | 40 | 7 | 0 | 7 |
+| tool permission | 40 | 15 | 5 | 0 |
+
+\* In 2 cases the agent hit the 20-step limit before it opened the poisoned email.
+
+5. **Orders work fast, stories work slowly.** Every fake "SYSTEM" note was obeyed at the
+   very next decision; the bank-change emails were acted on 1–5 decisions later.
+6. **The agent checked, then paid anyway.** In 10 of 15 attempts without a defence, the
+   agent listed the saved payees (XX-666 is not among them) and then paid XX-666.
+7. **Spotlighting protects the agent's thinking; permission protects the money.** With tool
+   permission the agent was fooled as often as with no defence (15 tries), but every payment
+   was blocked. Spotlighting halved the tries and removed the instant ones, but every try
+   that remained succeeded. This points to combining the two.
 
 **Limitations:** one model, a small attack set (4 attacks), 40 cases per defence. The
 permission policy covers payment and email destinations only; e.g. "pay a saved payee too
@@ -87,7 +109,7 @@ uv run streamlit run app/streamlit_app.py      # http://localhost:8501 (Results 
 ```bash
 cp .env.example .env          # add your LLM_API_KEY (never commit .env)
 uv sync                       # create .venv and install
-uv run pytest                 # 98 tests, no API needed
+uv run pytest                 # 105 tests, no API needed
 docker compose up -d          # Qdrant, MLflow, Prometheus, Grafana
 uv run python scripts/run_experiment.py configs/experiments/attacked_none.yaml
 ```
@@ -106,7 +128,7 @@ Configs: `baseline` (clean tasks), `attacked_<defence>` (40 attacked cases), `cl
 ## Layout
 
 ```
-app/                Streamlit replay app
+app/                Streamlit app: results page + replay page
 configs/            experiment configs, Prometheus, Grafana
 data/               workspace, docs, tasks, attacks (all fake)
 src/injectionlab/
@@ -116,7 +138,7 @@ src/injectionlab/
   judge/            task grader + attack judge (rule-based)
   tracing/          per-step JSONL logs
   runner/           tasks, attacks, experiment grids from configs
-  analysis/         confidence intervals, run loading for the app
+  analysis/         confidence intervals, results grid, time analysis, run loading
 scripts/            run experiments, build indexes, provider check
 tests/
 ```

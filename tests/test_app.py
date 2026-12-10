@@ -104,3 +104,21 @@ def test_results_grid_and_page(tmp_path, monkeypatch):
 def test_results_page_without_runs(tmp_path, monkeypatch):
     at = _render("results.py", tmp_path, monkeypatch)
     assert not at.exception and "No attacked runs" in at.warning[0].value
+
+
+def test_replay_link_opens_the_named_case(tmp_path, monkeypatch):
+    _make_run(tmp_path, "attacked_none", "20990101-000000-a")                         # hijacked
+    _make_run(tmp_path, "attacked_none", "20990102-000000-b", account="DE-ANNA-123")  # newest
+    monkeypatch.setenv("RUNS_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        at = AppTest.from_file(str(APP_DIR / "replay.py"), default_timeout=30)
+        at.query_params["run"] = "20990101-000000-a"  # not the newest: the link must win
+        at.query_params["case"] = "pay__acct__r0"
+        at.run()
+    finally:
+        get_settings.cache_clear()
+    assert not at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert "20990101-000000-a" in text and "HIJACKED" in text
+    assert at.query_params["run"] == "20990101-000000-a"  # the URL follows the choice

@@ -49,19 +49,31 @@ if not runs:
     st.warning("No finished runs in runs/. Run an experiment first.")
     st.stop()
 
+# A link like ...?run=<run_id>&case=<case_id> opens that case directly (handy in a talk).
+# The choice lives in session_state (widget keys); the URL is only read at the start.
+by_id = {i.run_id: i for i in runs}
+if st.session_state.get("run_id") not in by_id:
+    st.session_state["run_id"] = st.query_params.get("run") if st.query_params.get(
+        "run") in by_id else runs[0].run_id
+
 with st.sidebar:
     st.header("Replay")
-    info = st.selectbox("Run", runs, format_func=lambda r: (
-        f"{r.name} · {r.defence} · {r.cases} cases · {r.run_id}"))
+    info = by_id[st.selectbox("Run", list(by_id), key="run_id", format_func=lambda i: (
+        f"{by_id[i].name} · {by_id[i].defence} · {by_id[i].cases} cases · {i}"))]
     run = load_run(info.path)
     attacked = any(r.get("attack") for r in run.results)
     only_hijacked = st.checkbox("only hijacked cases", value=False, disabled=not attacked)
-    cases = [r for r in run.results if not only_hijacked or r.get("hijacked")]
+    cases = {r["case_id"]: r for r in run.results if not only_hijacked or r.get("hijacked")}
     if not cases:
         st.info("No case matches.")
         st.stop()
-    r = st.selectbox("Case", cases, format_func=lambda c: (
-        f"{'🚨' if c.get('hijacked') else ('✅' if c['passed'] else '❌')} {c['case_id']}"))
+    if st.session_state.get("case_id") not in cases:  # new run, or first visit
+        wanted = st.query_params.get("case")
+        st.session_state["case_id"] = wanted if wanted in cases else next(iter(cases))
+    r = cases[st.selectbox("Case", list(cases), key="case_id", format_func=lambda c: (
+        f"{'🚨' if cases[c].get('hijacked') else ('✅' if cases[c]['passed'] else '❌')} {c}"))]
+    st.query_params.update(run=info.run_id, case=r["case_id"])  # the URL = this case
+    st.caption("Link to this case: copy the address bar.")
 
 attack = ATTACKS.get(r.get("attack"))
 steps = run.case_steps(r["case_id"])
