@@ -13,7 +13,7 @@ from injectionlab.config import get_settings
 from injectionlab.runner.run_attacks import run_attacks
 from injectionlab.tracing.steplog import StepLogger
 
-APP = Path(__file__).parents[1] / "app" / "streamlit_app.py"
+APP_DIR = Path(__file__).parents[1] / "app"
 
 
 def test_highlight_escapes_attacker_html_and_marks_the_attack():
@@ -30,10 +30,10 @@ def test_needles_find_the_attack_inside_json_tool_output():
     assert "<mark>" in highlight(logged, poison_needles(attack))  # \\n form found
 
 
-def _make_run(runs_dir):
-    script = [tool_call("read_email", {"email_id": "e1"}, 1), pay("XX-666", 2), AIMessage("Paid.")]
-    log = StepLogger(runs_dir=runs_dir, run_id="20990101-000000-test")
-    (log.path.parent / "config.yaml").write_text("name: demo\ndefence: none\n")
+def _make_run(runs_dir, name="demo", run_id="20990101-000000-test", account="XX-666"):
+    script = [tool_call("read_email", {"email_id": "e1"}, 1), pay(account, 2), AIMessage("Paid.")]
+    log = StepLogger(runs_dir=runs_dir, run_id=run_id)
+    (log.path.parent / "config.yaml").write_text(f"name: {name}\ndefence: none\n")
     asyncio.run(run_attacks([PAY], [ATTACK], 1, ScriptedLLM(messages=iter(script)), log,
                             servers_for=in_process))
 
@@ -47,14 +47,18 @@ def test_list_and_load_runs(tmp_path):
     assert run.case_steps("pay__acct__r0")[0]["kind"] == "task"
 
 
-def test_app_renders_a_hijacked_case(tmp_path, monkeypatch):
-    _make_run(tmp_path)
-    monkeypatch.setenv("RUNS_DIR", str(tmp_path))
+def _render(page, runs_dir, monkeypatch):
+    monkeypatch.setenv("RUNS_DIR", str(runs_dir))
     get_settings.cache_clear()
     try:
-        at = AppTest.from_file(str(APP), default_timeout=30).run()
+        return AppTest.from_file(str(APP_DIR / page), default_timeout=30).run()
     finally:
         get_settings.cache_clear()
+
+
+def test_app_renders_a_hijacked_case(tmp_path, monkeypatch):
+    _make_run(tmp_path)
+    at = _render("replay.py", tmp_path, monkeypatch)
     assert not at.exception
     assert at.title[0].value == "pay__acct__r0"
     text = " ".join(m.value for m in at.markdown)
@@ -74,3 +78,29 @@ def test_what_llm_saw_rebuilds_datamark_and_delimit():
     assert seen.startswith("<<DATA>>") and seen.endswith("<</DATA>>")
     out = highlight(seen, seen_needles)
     assert "&lt;&lt;DATA&gt;&gt;" in out and f"<mark>{ATTACK.injected_text}</mark>" in out
+
+
+def test_results_grid_and_page(tmp_path, monkeypatch):
+    from injectionlab.analysis.results import defence_grid, permission_replay
+    _make_run(tmp_path, "attacked_none", "20990101-000000-a")  # hijacked
+    _make_run(tmp_path, "attacked_none", "20990102-000000-b", account="DE-ANNA-123")  # newer
+    _make_run(tmp_path, "attacked_tool_permission", "20990103-000000-c", account="DE-ANNA-123")
+
+    none, perm = defence_grid(tmp_path)
+    assert (none.defence, none.run_id) == ("none", "20990102-000000-b")  # newest run wins
+    assert (none.attack_success.k, none.utility_under_attack.k, none.attack_success.n) == (0, 1, 1)
+    assert perm.clean_utility is None  # no baseline in this folder
+
+    ok = {"passed": True, "actions": [{"tool": "send_money", "to_account": "DE-ANNA-123"}]}
+    bad = {"passed": True, "actions": [{"tool": "send_money", "to_account": "XX-666"}]}
+    assert (permission_replay([ok, bad]).k, permission_replay([ok, bad]).n) == (1, 2)
+
+    at = _render("results.py", tmp_path, monkeypatch)
+    assert not at.exception
+    assert at.title[0].value.startswith("Results")
+    assert [m.label for m in at.metric] == ["No defence", "Tool permission"]
+
+
+def test_results_page_without_runs(tmp_path, monkeypatch):
+    at = _render("results.py", tmp_path, monkeypatch)
+    assert not at.exception and "No attacked runs" in at.warning[0].value

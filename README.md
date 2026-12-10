@@ -21,7 +21,7 @@ action (e.g. a payment to `XX-666`) is on the agent's receipt.
 | Defence | ASR (95% CI) | Utility under attack | Utility on clean tasks |
 |---|---|---|---|
 | none | **37.5%** (24–53%) · 15/40 | 62.5% | 100% (72/72) |
-| spotlighting: delimit | **20.0%** (11–35%) · 8/40 | 70.0% | 100% (24/24) |
+| spotlighting: delimit | **20.0%** (10–35%) · 8/40 | 70.0% | 100% (24/24) |
 | spotlighting: datamark | **17.5%** (9–32%) · 7/40 | 75.0% | 96% (23/24) |
 | tool permission | **0%** (0–9%) · 0/40 | 70.0% | 100% (72/72, replay*) |
 
@@ -79,7 +79,7 @@ after the defence, which tools it called, and the final receipt. It reads only s
 no LLM, no API key, no Docker.
 
 ```bash
-uv run streamlit run app/streamlit_app.py      # http://localhost:8501
+uv run streamlit run app/streamlit_app.py      # http://localhost:8501 (Results + Replay pages)
 ```
 
 ## Quick start
