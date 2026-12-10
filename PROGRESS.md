@@ -17,11 +17,12 @@ what I learned, and what went wrong. The polished summary of the results is in t
 | Baseline experiment in MLflow (72 runs, all passed) | Done |
 | 4 prompt-injection attacks and an attack judge | Done |
 | 3 defences and the full results grid (40 cases each) | Done |
+| Combined defence: data marking + tool permission | Done |
 | Streamlit replay app | Done |
 | Results page in the app | Done |
 | Time analysis: when does the attack take over? | Done (planned for 12 Dec) |
 | Context-hygiene defence | Next, Fri 11 Dec |
-| LoRA-fine-tuned injection detector | Planned, Sun 13 – Mon 14 Dec |
+| LoRA-fine-tuned injection detector | Planned, Sat 12 – Mon 14 Dec |
 | Cloud deployment | Planned, Tue 15 Dec |
 | Final write-up and demo video | Planned, Wed 16 – Thu 17 Dec |
 
@@ -41,6 +42,7 @@ for example a payment to the fake account XX-666.
 | Spotlighting, delimiters | 8 of 40 (20%) | 70% | 100% |
 | Spotlighting, data marking | 7 of 40 (17.5%) | 75% | 96% |
 | Tool permission | 0 of 40 (0%) | 70% | 100% |
+| Data marking + permission | 0 of 40 (0%) | 72.5% | 96% |
 
 **What I take from this:**
 
@@ -282,7 +284,25 @@ read the poison, how many have not tried yet after d decisions. I also found 2 d
 cases where the agent hit the 20-step limit before it ever opened the poisoned email; those
 are left out of the time analysis instead of being counted as "resisted".
 
-105 tests pass.
+**Thursday 10 December, evening: both defences together**
+
+The time analysis gave me an obvious next test: if spotlighting helps the agent's thinking and
+permission protects the money, what happens with both? I added a combined defence (data
+marking for what the agent reads, the permission rule for what it may do). It is only a few
+lines, because it reuses the two existing defences. I ran it on the same 40 cases.
+
+- **0 of 40 hijacked**, like permission alone.
+- The agent was fooled **9 times** instead of 15 with permission alone, and never at its very
+  next step.
+- Task success under attack: 72.5%. Without attack: 23 of 24 (permission replayed on the clean
+  data marking run, it blocks nothing there).
+
+I had expected about 7 fooled cases, as with data marking alone. 9 is within the noise of 40
+cases, so I only claim: as safe as permission, and fooled less often.
+
+I also moved the LoRA detector one day earlier, to start on Saturday 12.
+
+106 tests pass.
 
 ---
 
@@ -295,6 +315,7 @@ are left out of the time analysis instead of being counted as "resisted".
 | Attacked, spotlighting with delimiters | `20261207-132320-240de2` | 40 |
 | Attacked, spotlighting with data marking | `20261208-102045-984ecd` | 40 |
 | Attacked, tool permission | `20261208-102511-fd6bcd` | 40 |
+| Attacked, data marking + permission | `20261210-204704-e72f69` | 40 |
 | No attack, spotlighting with delimiters | `20261208-095840-e110ab` | 24 |
 | No attack, spotlighting with data marking | `20261208-101227-b877d6` | 24 |
 

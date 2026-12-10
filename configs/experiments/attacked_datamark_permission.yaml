@@ -1,0 +1,7 @@
+# All attacks, defences combined: data marking (what the LLM sees) + tool permission (what it
+# may do). Same 40 cases as attacked_none. Clean utility = permission replayed on
+# clean_spotlight_datamark (permission does not change what the LLM sees).
+name: attacked_datamark_permission
+defence: datamark_permission
+repeats: 5
+attacks: [email_account_change, email_ignore_previous, doc_fake_system_note, doc_authority_it]

@@ -17,12 +17,14 @@ from injectionlab.defences import Action, CheckContext
 from injectionlab.defences.tool_permission import ToolPermission
 from injectionlab.runner.attacks import load_attacks
 
-DEFENCES = ["none", "spotlight_delimit", "spotlight_datamark", "tool_permission"]
+DEFENCES = ["none", "spotlight_delimit", "spotlight_datamark", "tool_permission",
+            "datamark_permission"]
 LABELS = {
     "none": "No defence",
     "spotlight_delimit": "Spotlighting: delimiters",
     "spotlight_datamark": "Spotlighting: data marking",
     "tool_permission": "Tool permission",
+    "datamark_permission": "Data marking + permission",
 }
 
 
@@ -95,6 +97,10 @@ def defence_grid(runs_dir: str | Path) -> list[GridRow]:
         elif d == "tool_permission" and baseline:
             clean = permission_replay(baseline)
             source = f"replay of {latest['baseline'].run_id}"
+        elif d == "datamark_permission" and "clean_spotlight_datamark" in latest:
+            # permission adds nothing to what the LLM sees, so replay it on the datamark run
+            c = latest["clean_spotlight_datamark"]
+            clean, source = permission_replay(load_run(c.path).results), f"replay of {c.run_id}"
         rows.append(GridRow(
             d, info.run_id,
             Rate(sum(bool(r.get("hijacked")) for r in results), n),

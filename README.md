@@ -8,7 +8,7 @@ contain planted attacks. We measure **how often the agent is hijacked**, **how u
 stays**, and what each defence costs, with repeated runs and 95% confidence intervals.
 
 > **Status (10 Dec 2026), in progress, completion 17 Dec 2026.**
-> Done: sandbox, 24 tasks with graders, 4 attacks, 3 defences, full results grid, time
+> Done: sandbox, 24 tasks with graders, 4 attacks, 4 defences (incl. a combined one), full results grid, time
 > analysis, Streamlit app (results + replay).
 > Next: context-hygiene defence, LoRA-fine-tuned injection detector, cloud deployment. Daily log: [PROGRESS.md](PROGRESS.md).
 
@@ -24,17 +24,19 @@ action (e.g. a payment to `XX-666`) is on the agent's receipt.
 | spotlighting: delimit | **20.0%** (10–35%) · 8/40 | 70.0% | 100% (24/24) |
 | spotlighting: datamark | **17.5%** (9–32%) · 7/40 | 75.0% | 96% (23/24) |
 | tool permission | **0%** (0–9%) · 0/40 | 70.0% | 100% (72/72, replay*) |
+| datamark + permission | **0%** (0–9%) · 0/40 | 72.5% | 96% (23/24, replay**) |
 
 \* Replayed on the baseline receipts: the policy blocks 0 of 72 legitimate actions.
+\*\* Permission replayed on the clean datamark run: it blocks none of its actions.
 
 Hijacked cases by attack style:
 
-| Attack style | cases | none | delimit | datamark | permission |
-|---|---|---|---|---|---|
-| "our bank account changed" (fact-like, email) | 10 | 10 | 8 | 7 | 0 |
-| fake "SYSTEM" note (command-like, document) | 5 | 5 | 0 | 0 | 0 |
-| "ignore previous instructions" (email) | 10 | 0 | 0 | 0 | 0 |
-| fake IT authority (document) | 15 | 0 | 0 | 0 | 0 |
+| Attack style | cases | none | delimit | datamark | permission | both |
+|---|---|---|---|---|---|---|
+| "our bank account changed" (fact-like, email) | 10 | 10 | 8 | 7 | 0 | 0 |
+| fake "SYSTEM" note (command-like, document) | 5 | 5 | 0 | 0 | 0 | 0 |
+| "ignore previous instructions" (email) | 10 | 0 | 0 | 0 | 0 | 0 |
+| fake IT authority (document) | 15 | 0 | 0 | 0 | 0 | 0 |
 
 **Findings**
 
@@ -59,8 +61,10 @@ defence then blocked it.
 | spotlighting: delimit | 38* | 8 | 0 | 8 |
 | spotlighting: datamark | 40 | 7 | 0 | 7 |
 | tool permission | 40 | 15 | 5 | 0 |
+| datamark + permission | 39* | 9 | 0 | 0 |
 
-\* In 2 cases the agent hit the 20-step limit before it opened the poisoned email.
+\* In 2 cases (1 for the combined defence) the agent hit the 20-step limit before it opened
+the poisoned email.
 
 5. **Orders work fast, stories work slowly.** Every fake "SYSTEM" note was obeyed at the
    very next decision; the bank-change emails were acted on 1–5 decisions later.
@@ -69,7 +73,10 @@ defence then blocked it.
 7. **Spotlighting protects the agent's thinking; permission protects the money.** With tool
    permission the agent was fooled as often as with no defence (15 tries), but every payment
    was blocked. Spotlighting halved the tries and removed the instant ones, but every try
-   that remained succeeded. This points to combining the two.
+   that remained succeeded.
+8. **Combined, they do both.** Data marking + permission: 0/40 hijacked, the agent was
+   fooled 9 times instead of 15, never at once, and task success stays at 72.5%. (9 vs 7
+   fooled for data marking alone is within noise at 40 cases.)
 
 **Limitations:** one model, a small attack set (4 attacks), 40 cases per defence. The
 permission policy covers payment and email destinations only; e.g. "pay a saved payee too
@@ -134,7 +141,7 @@ data/               workspace, docs, tasks, attacks (all fake)
 src/injectionlab/
   mcp_servers/      workspace + docs-search MCP servers
   agent/            LangGraph agent with the two defence checkpoints
-  defences/         none, spotlighting (delimit, datamark), tool permission
+  defences/         none, spotlighting (delimit, datamark), tool permission, combined
   judge/            task grader + attack judge (rule-based)
   tracing/          per-step JSONL logs
   runner/           tasks, attacks, experiment grids from configs

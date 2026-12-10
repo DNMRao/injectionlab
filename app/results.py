@@ -117,7 +117,7 @@ st.dataframe([{
 
 curve = [{"defence": LABELS[d], "order": i, "after": x, "safe": y}
          for i, (d, t) in enumerate(timings.items()) for x, y in still_safe(t)]
-LINE_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]  # categorical slots 1-4, fixed order
+LINE_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]  # categorical slots 1-5
 line_color = alt.Color("defence:N", title=None, legend=alt.Legend(orient="top"),
                        sort=[LABELS[d] for d in timings],
                        scale=alt.Scale(domain=[LABELS[d] for d in timings],
@@ -140,6 +140,7 @@ st.caption("Every line starts at 100% at 0, the moment the poison is read. A dro
 
 none_s = summaries.get("none", {})
 perm_s = summaries.get("tool_permission", {})
+comb_s = summaries.get("datamark_permission")
 later = [t.delay for t in timings.get("none", []) if t.delay]  # attempts after step 1
 spot = [s["tried"] for d, s in summaries.items() if d.startswith("spotlight")]
 spot_tried = f"{min(spot)}–{max(spot)}" if spot else "–"
@@ -159,7 +160,12 @@ st.markdown(
     "money left**. Permission does not make the agent smarter; it stops the bad payment.\n"
     f"- **Spotlighting:** the agent was tricked **less often** ({spot_tried} times instead of "
     f"{none_s.get('tried', 0)}), and the fake \"[SYSTEM NOTE]\" orders never worked. But when it "
-    "was tricked, **the money really left**.\n\n"
+    "was tricked, **the money really left**.\n"
+    + (f"- **Both together (data marking + permission):** the agent was tricked "
+       f"{comb_s['tried']} times ({comb_s['immediate']} at its very next step), and **no money "
+       f"left** "
+       f"({comb_s['hijacked']} hijacked).\n" if comb_s else "")
+    + "\n"
     "👉 **Spotlighting protects the agent's thinking; permission protects the money. The best "
     "protection uses both.**")
 
