@@ -22,12 +22,14 @@ what I learned, and what went wrong. The polished summary of the results is in t
 | Results page in the app | Done |
 | Time analysis: when does the attack take over? | Done (planned for 12 Dec) |
 | Same tests on 8 models from 7 companies | Done |
-| Context-hygiene defence | Dropped for the model comparison |
 | LoRA-fine-tuned injection detector | Planned, Sat 12 – Mon 14 Dec |
-| Cloud deployment | Planned, Tue 15 Dec |
-| Final write-up and demo video | Planned, Wed 16 – Thu 17 Dec |
+| Scan API (FastAPI) with live monitoring in Prometheus and Grafana | Planned, Tue 15 Dec (morning) |
+| Context-hygiene defence | Postponed from 11 Dec (the day went to the model comparison); Tue 15 Dec (afternoon) |
+| Cloud deployment | Planned, Wed 16 Dec (morning) |
+| Final write-up and demo video | Planned, Wed 16 (afternoon) – Thu 17 Dec |
 
-I am about two days ahead of the plan I made on 7 December.
+The model comparison took the day planned for context hygiene, so everything after LoRA
+moved by half a day.
 
 ---
 
@@ -311,7 +313,7 @@ I also moved the LoRA detector one day earlier, to start on Saturday 12.
 **Friday 11 December: is it just my model?**
 
 All my results so far came from one model, gpt-oss-20b. A fair question from any reader:
-would a different model behave differently? So instead of the context-hygiene defence I ran
+would a different model behave differently? So I postponed the context-hygiene defence and ran
 the same tests on 7 more models, one from each big company: Mistral, Google (Gemma), Qwen,
 NVIDIA (Nemotron), DeepSeek, Anthropic (Claude Haiku) and Meta (Llama). For each model: the
 clean tasks (72 cases), the attacks without a defence and the attacks with data marking +

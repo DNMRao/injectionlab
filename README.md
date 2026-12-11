@@ -10,7 +10,8 @@ stays**, and what each defence costs, with repeated runs and 95% confidence inte
 > **Status (11 Dec 2026), in progress, completion 17 Dec 2026.**
 > Done: sandbox, 24 tasks with graders, 4 attacks, 4 defences (incl. a combined one), full results grid, time
 > analysis, comparison across 8 models from 7 companies, Streamlit app (results + replay).
-> Next: LoRA-fine-tuned injection detector, cloud deployment. Daily log: [PROGRESS.md](PROGRESS.md).
+> Next: LoRA-fine-tuned injection detector, a scan API with Prometheus/Grafana monitoring,
+> a context-hygiene defence, cloud deployment. Daily log: [PROGRESS.md](PROGRESS.md).
 
 ## Results
 
@@ -154,7 +155,7 @@ uv run streamlit run app/streamlit_app.py      # http://localhost:8501 (Results 
 ```bash
 cp .env.example .env          # add your LLM_API_KEY (never commit .env)
 uv sync                       # create .venv and install
-uv run pytest                 # 105 tests, no API needed
+uv run pytest                 # 107 tests, no API needed
 docker compose up -d          # Qdrant, MLflow, Prometheus, Grafana
 uv run python scripts/run_experiment.py configs/experiments/attacked_none.yaml
 ```
@@ -163,8 +164,8 @@ uv run python scripts/run_experiment.py configs/experiments/attacked_none.yaml
 |------------|------------------------|
 | Qdrant     | http://localhost:6333/dashboard |
 | MLflow     | http://localhost:5000  |
-| Prometheus | http://localhost:9090  |
-| Grafana    | http://localhost:3000  |
+| Prometheus | http://localhost:9090  (scan API metrics: planned, 15 Dec) |
+| Grafana    | http://localhost:3000  (dashboard: planned, 15 Dec) |
 
 Configs: `baseline` (clean tasks), `attacked_<defence>` (40 attacked cases), `clean_<defence>`
 (clean tasks with a defence), `focus_<defence>` (9-case version for free-tier API limits).
