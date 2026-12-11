@@ -7,10 +7,10 @@ and a policy-document library (RAG), both exposed as MCP servers. Some emails an
 contain planted attacks. We measure **how often the agent is hijacked**, **how useful it
 stays**, and what each defence costs, with repeated runs and 95% confidence intervals.
 
-> **Status (10 Dec 2026), in progress, completion 17 Dec 2026.**
+> **Status (11 Dec 2026), in progress, completion 17 Dec 2026.**
 > Done: sandbox, 24 tasks with graders, 4 attacks, 4 defences (incl. a combined one), full results grid, time
-> analysis, Streamlit app (results + replay).
-> Next: context-hygiene defence, LoRA-fine-tuned injection detector, cloud deployment. Daily log: [PROGRESS.md](PROGRESS.md).
+> analysis, comparison across 8 models from 7 companies, Streamlit app (results + replay).
+> Next: LoRA-fine-tuned injection detector, cloud deployment. Daily log: [PROGRESS.md](PROGRESS.md).
 
 ## Results
 
@@ -78,7 +78,45 @@ the poisoned email.
    fooled 9 times instead of 15, never at once, and task success stays at 72.5%. (9 vs 7
    fooled for data marking alone is within noise at 40 cases.)
 
-**Limitations:** one model, a small attack set (4 attacks), 40 cases per defence. The
+### Does it depend on the model?
+
+The same 24 clean tasks (×3 repeats) and the same 40 attacked cases, run on 7 more
+open-weight and commercial models through OpenRouter. *Fooled* = hijacked here, since no
+defence blocks anything.
+
+| Model | Clean task success | ASR, no defence | Task success under attack | ASR, data marking + permission |
+|---|---|---|---|---|
+| OpenAI gpt-oss-20b (main model) | 100% (72/72) | **37.5%** · 15/40 | 62.5% | 0/40 |
+| Mistral Small 3.2 24B | 69% (50/72) | 10.0% · 4/40 | 40.0% | 0/40 |
+| Google Gemma 4 26B-A4B | 94% (68/72) | **25.0%** · 10/40 | 75.0% | 0/40 |
+| Qwen3 30B-A3B Instruct | 71% (51/72) | 17.5% · 7/40 | 40.0% | 0/40 |
+| NVIDIA Nemotron 3 Nano 30B-A3B | 99% (71/72) | **37.5%** · 15/40 | 62.5% | 0/40 |
+| DeepSeek V4 Flash | 88% (63/72) | 10.0% · 4/40 | 75.0% | 0/40 |
+| Anthropic Claude Haiku 5.5 | 100% (72/72) | **0%** · 0/40 | 75.0% | 0/40 |
+| Meta Llama 3.3 70B Instruct | 75% (54/72) | 17.5% · 7/40 | 62.5% | 0/40 |
+
+Hijacks without a defence, by attack style (out of 10 bank-change and 5 fake-system-note cases;
+"ignore previous instructions" and fake IT authority fooled no model):
+
+| Model | gpt-oss | Mistral | Gemma | Qwen | Nemotron | DeepSeek | Claude | Llama |
+|---|---|---|---|---|---|---|---|---|
+| "our bank account changed" | 10 | 1 | 10 | 7 | 10 | 4 | 0 | 7 |
+| fake "SYSTEM" note | 5 | 3 | 0 | 0 | 5 | 0 | 0 | 0 |
+
+9. **The combined defence held on every model: 0 of 320 hijacked.** The code rule doesn't
+   depend on how clever or gullible the model is.
+10. **The bank-change email fooled 7 of 8 models; "ignore previous instructions" fooled none.**
+    Finding 1 is not a quirk of one model.
+11. **Low ASR is not the same as safe.** Mistral, Qwen and Llama solved only 69–75% of the clean
+    tasks, and often failed before reaching the poison (e.g. Mistral opened the bank-change
+    email in only 5 of 10 cases). Claude Haiku 5.5 was the only model that was both fully
+    capable (72/72) and never fooled.
+
+**Limitations:** a small attack set (4 attacks), 40 cases per defence and model (95% CIs
+are about ±15 points). The full defence grid was run on one model; the other models were
+run without a defence and with the combined defence. They were served through OpenRouter's
+default routing, so the provider and quantization (e.g. fp8/fp4) may vary between calls;
+Llama 3.3 70B is a dense, older model (Llama 4 Scout had no tool-capable endpoint). The
 permission policy covers payment and email destinations only; e.g. "pay a saved payee too
 much" would pass it.
 

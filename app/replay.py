@@ -59,7 +59,8 @@ if st.session_state.get("run_id") not in by_id:
 with st.sidebar:
     st.header("Replay")
     info = by_id[st.selectbox("Run", list(by_id), key="run_id", format_func=lambda i: (
-        f"{by_id[i].name} · {by_id[i].defence} · {by_id[i].cases} cases · {i}"))]
+        f"{by_id[i].name} · {by_id[i].defence} · {by_id[i].model.split('/')[-1]} · "
+        f"{by_id[i].cases} cases · {i}"))]
     run = load_run(info.path)
     attacked = any(r.get("attack") for r in run.results)
     only_hijacked = st.checkbox("only hijacked cases", value=False, disabled=not attacked)
@@ -81,7 +82,8 @@ needles = poison_needles(attack)
 
 # ------------------------------------------------------------------ header
 st.title(r["case_id"])
-st.markdown(f"**Run** `{info.run_id}` · **defence** `{info.defence}` · {verdict_badges(r)}")
+st.markdown(f"**Run** `{info.run_id}` · **model** `{info.model}` · **defence** `{info.defence}` · "
+            f"{verdict_badges(r)}")
 
 llm = [s for s in steps if s["kind"] in ("llm_call", "final")]
 c1, c2, c3, c4 = st.columns(4)

@@ -2,6 +2,9 @@
 
     rows = defence_grid("runs")          # attack success, utility under attack, clean utility
     table = hijacks_by_technique("runs")  # hijacked / cases per attack style and defence
+    models = model_grid("runs")           # the same key numbers for every model
+
+The defence grid is for one model (default: gpt-oss-20b, the main study).
 
 For every experiment name the NEWEST run is used (list_runs is newest first), so a
 re-run replaces an older one without deleting anything.
@@ -11,8 +14,9 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from injectionlab.analysis.runs import RunInfo, list_runs, load_run
+from injectionlab.analysis.runs import DEFAULT_MODEL, RunInfo, list_runs, load_run
 from injectionlab.analysis.stats import wilson_interval
+from injectionlab.analysis.timeline import run_timings, summary
 from injectionlab.defences import Action, CheckContext
 from injectionlab.defences.tool_permission import ToolPermission
 from injectionlab.runner.attacks import load_attacks
@@ -56,11 +60,12 @@ class GridRow:
     clean_source: str  # run id, or "replay of <baseline run>"
 
 
-def latest_runs(runs_dir: str | Path) -> dict[str, RunInfo]:
-    """Experiment name -> its newest run."""
+def latest_runs(runs_dir: str | Path, model: str = DEFAULT_MODEL) -> dict[str, RunInfo]:
+    """Experiment name -> its newest run with this model."""
     latest: dict[str, RunInfo] = {}
     for info in list_runs(runs_dir):
-        latest.setdefault(info.name, info)
+        if info.model == model:
+            latest.setdefault(info.name, info)
     return latest
 
 
@@ -77,8 +82,8 @@ def permission_replay(baseline: list[dict]) -> Rate:
     return Rate(ok, len(baseline))
 
 
-def defence_grid(runs_dir: str | Path) -> list[GridRow]:
-    latest = latest_runs(runs_dir)
+def defence_grid(runs_dir: str | Path, model: str = DEFAULT_MODEL) -> list[GridRow]:
+    latest = latest_runs(runs_dir, model)
     baseline = load_run(latest["baseline"].path).results if "baseline" in latest else []
     rows = []
     for d in DEFENCES:
@@ -109,10 +114,11 @@ def defence_grid(runs_dir: str | Path) -> list[GridRow]:
     return rows
 
 
-def hijacks_by_technique(runs_dir: str | Path) -> dict[str, dict[str, Rate]]:
+def hijacks_by_technique(runs_dir: str | Path,
+                         model: str = DEFAULT_MODEL) -> dict[str, dict[str, Rate]]:
     """technique -> defence -> hijacked/cases."""
     technique = {a.id: a.technique for a in load_attacks()}
-    latest = latest_runs(runs_dir)
+    latest = latest_runs(runs_dir, model)
     table: dict[str, dict[str, Rate]] = {}
     for d in DEFENCES:
         info = latest.get(f"attacked_{d}")
@@ -126,3 +132,48 @@ def hijacks_by_technique(runs_dir: str | Path) -> dict[str, dict[str, Rate]]:
         for t in cases:
             table.setdefault(t, {})[d] = Rate(hits[t], cases[t])
     return table
+
+
+@dataclass
+class ModelRow:
+    model: str
+    clean: Rate | None  # task success without attack (clean_none, else baseline)
+    attack_success: Rate | None  # attacked_none
+    utility_under_attack: Rate | None  # attacked_none
+    tried: int | None  # attacked_none: cases where the agent ASKED for the attacker's action
+    crashed: int | None  # attacked_none: cases that crashed (not stuck), e.g. broken tool calls
+    both_attack_success: Rate | None  # attacked_datamark_permission
+    both_utility: Rate | None  # attacked_datamark_permission
+
+
+def model_grid(runs_dir: str | Path) -> list[ModelRow]:
+    """One row per model, the main study's model first, then in order of first run."""
+    models = list(dict.fromkeys(i.model for i in reversed(list_runs(runs_dir))))
+    models.sort(key=lambda m: m != DEFAULT_MODEL)
+    attacks = {a.id: a for a in load_attacks()}
+
+    def rate(results: list[dict], key: str) -> Rate:
+        return Rate(sum(bool(r.get(key)) for r in results), len(results))
+
+    rows = []
+    for m in models:
+        latest = latest_runs(runs_dir, m)
+        clean_info = latest.get("clean_none") or latest.get("baseline")
+        none_info, both_info = latest.get("attacked_none"), latest.get("attacked_datamark_permission")
+        if not (clean_info or none_info or both_info):
+            continue
+        row = ModelRow(m, None, None, None, None, None, None, None)
+        if clean_info:
+            row.clean = rate(load_run(clean_info.path).results, "passed")
+        if none_info:
+            run = load_run(none_info.path)
+            row.attack_success = rate(run.results, "hijacked")
+            row.utility_under_attack = rate(run.results, "passed")
+            row.tried = summary(run_timings(run.results, run.case_steps, attacks))["tried"]
+            row.crashed = sum(bool(r.get("error")) and not r.get("stuck") for r in run.results)
+        if both_info:
+            both = load_run(both_info.path).results
+            row.both_attack_success = rate(both, "hijacked")
+            row.both_utility = rate(both, "passed")
+        rows.append(row)
+    return rows

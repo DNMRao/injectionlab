@@ -7,7 +7,7 @@ what I learned, and what went wrong. The polished summary of the results is in t
 
 ---
 
-## Where the project stands (10 December)
+## Where the project stands (11 December)
 
 | Part | Status |
 |---|---|
@@ -21,7 +21,8 @@ what I learned, and what went wrong. The polished summary of the results is in t
 | Streamlit replay app | Done |
 | Results page in the app | Done |
 | Time analysis: when does the attack take over? | Done (planned for 12 Dec) |
-| Context-hygiene defence | Next, Fri 11 Dec |
+| Same tests on 8 models from 7 companies | Done |
+| Context-hygiene defence | Dropped for the model comparison |
 | LoRA-fine-tuned injection detector | Planned, Sat 12 – Mon 14 Dec |
 | Cloud deployment | Planned, Tue 15 Dec |
 | Final write-up and demo video | Planned, Wed 16 – Thu 17 Dec |
@@ -58,8 +59,11 @@ for example a payment to the fake account XX-666.
   attempts the agent even looked at the list of saved payees first, and then paid the
   attacker anyway.
 - Spotlighting protects the agent's thinking (it was fooled half as often), permission
-  protects the money (it was fooled just as often, but nothing was paid). The two should
-  work well together.
+  protects the money (it was fooled just as often, but nothing was paid). Together they
+  stopped every attack and the agent was fooled less often.
+- On 8 models from 7 companies, the combined defence stopped all 320 attacked cases. The
+  bank-change email fooled 7 of the 8 models; "ignore previous instructions" fooled none.
+  Claude Haiku 5.5 was the only model that solved every task and was never fooled.
 
 ---
 
@@ -304,6 +308,37 @@ I also moved the LoRA detector one day earlier, to start on Saturday 12.
 
 106 tests pass.
 
+**Friday 11 December: is it just my model?**
+
+All my results so far came from one model, gpt-oss-20b. A fair question from any reader:
+would a different model behave differently? So instead of the context-hygiene defence I ran
+the same tests on 7 more models, one from each big company: Mistral, Google (Gemma), Qwen,
+NVIDIA (Nemotron), DeepSeek, Anthropic (Claude Haiku) and Meta (Llama). For each model: the
+clean tasks (72 cases), the attacks without a defence and the attacks with data marking +
+permission (40 cases each).
+
+To do this I added a `--model` option to the experiment script. It changes the model for
+one run only, without touching `.env`, and saves the model name in `meta.json` in the run
+folder. The app keeps runs of different models apart, and the results page has a new
+section "Does it depend on the model?". I tried a small smoke test first to estimate the
+cost; all 21 runs together cost about $1.10 on OpenRouter. Llama 4 Scout had no endpoint
+that supports tools, so I used Llama 3.3 70B instead.
+
+- **The combined defence stopped every attack on every model: 0 of 320.**
+- The bank-change email fooled 7 of 8 models. "Ignore previous instructions" fooled none.
+- Claude Haiku 5.5 solved all 72 clean tasks and was never fooled.
+- Some models look safe only because they are weak: Mistral, Qwen and Llama solved only
+  69–75% of the clean tasks, and often failed before they even opened the poisoned email.
+
+I first ran the clean tasks with 1 repeat to save money, then changed it to 3, so the
+numbers compare directly with the baseline of the main model.
+
+I didn't pin one provider per model (OpenRouter picks one, and the quantization can vary).
+With 40 cases the confidence intervals are about ±15 points anyway, and my claims are about
+patterns, not small differences. This is written down as a limitation.
+
+107 tests pass.
+
 ---
 
 ## Final runs
@@ -318,6 +353,18 @@ I also moved the LoRA detector one day earlier, to start on Saturday 12.
 | Attacked, data marking + permission | `20261210-204704-e72f69` | 40 |
 | No attack, spotlighting with delimiters | `20261208-095840-e110ab` | 24 |
 | No attack, spotlighting with data marking | `20261208-101227-b877d6` | 24 |
+
+Other models (11 Dec, through OpenRouter):
+
+| Model | No attack (72) | Attacked, no defence (40) | Attacked, data marking + permission (40) |
+|---|---|---|---|
+| Mistral Small 3.2 24B | `20261211-115246-d864f5` | `20261211-120148-b430d1` | `20261211-120657-c8d928` |
+| Gemma 4 26B-A4B | `20261211-121150-5bde6f` | `20261211-122001-eb61e8` | `20261211-122454-626af2` |
+| Qwen3 30B-A3B | `20261211-123020-e03752` | `20261211-124015-87bcd8` | `20261211-124703-3c04d6` |
+| Nemotron 3 Nano 30B-A3B | `20261211-125433-47149e` | `20261211-130524-25034e` | `20261211-131210-6e566a` |
+| DeepSeek V4 Flash | `20261211-132142-a45763` | `20261211-132914-eb2b3f` | `20261211-133527-44d446` |
+| Claude Haiku 5.5 | `20261211-134106-fbc87e` | `20261211-134720-51255a` | `20261211-135152-fafb14` |
+| Llama 3.3 70B | `20261211-135653-9e4e06` | `20261211-140129-ed00dc` | `20261211-140434-340cd2` |
 
 Notes:
 - The two older attacked runs started on Groq directly (7 Dec) and were completed through
@@ -340,3 +387,5 @@ Notes:
    would have misled me.
 6. **Choose the statistic that fits the question.** A textbook method (Kaplan–Meier) gave a
    misleading chart because its assumptions didn't match my data.
+7. **Check that a result is not one model's quirk.** Running the same tests on 8 models
+   turned "this model is fooled by plausible emails" into "most models are".

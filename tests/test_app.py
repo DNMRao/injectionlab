@@ -122,3 +122,24 @@ def test_replay_link_opens_the_named_case(tmp_path, monkeypatch):
     text = " ".join(m.value for m in at.markdown)
     assert "20990101-000000-a" in text and "HIJACKED" in text
     assert at.query_params["run"] == "20990101-000000-a"  # the URL follows the choice
+
+
+def test_runs_of_another_model_stay_apart(tmp_path, monkeypatch):
+    import json
+
+    from injectionlab.analysis.results import defence_grid, model_grid
+    from injectionlab.analysis.runs import DEFAULT_MODEL
+    _make_run(tmp_path, "attacked_none", "20990101-000000-a")  # old run: no meta.json, hijacked
+    _make_run(tmp_path, "attacked_none", "20990102-000000-b", account="DE-ANNA-123")  # newer
+    (tmp_path / "20990102-000000-b" / "meta.json").write_text(json.dumps({"model": "x/other"}))
+
+    (none,) = defence_grid(tmp_path)  # the main study ignores the other model's newer run
+    assert (none.run_id, none.attack_success.k) == ("20990101-000000-a", 1)
+    main, other = model_grid(tmp_path)
+    assert (main.model, main.attack_success.k) == (DEFAULT_MODEL, 1)
+    assert (other.model, other.attack_success.k, other.both_attack_success) == ("x/other", 0, None)
+    assert list_runs(tmp_path)[0].model == "x/other"
+
+    at = _render("results.py", tmp_path, monkeypatch)
+    assert not at.exception
+    assert "Does it depend on the model?" in [h.value for h in at.subheader]

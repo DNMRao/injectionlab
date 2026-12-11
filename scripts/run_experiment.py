@@ -5,11 +5,18 @@ Run:  uv run python scripts/run_experiment.py configs/experiments/smoke.yaml
       uv run python scripts/run_experiment.py configs/experiments/baseline.yaml
       uv run python scripts/run_experiment.py configs/experiments/attacked_none.yaml
       uv run python scripts/run_experiment.py configs/experiments/smoke.yaml --no-mlflow
+
+Another model for one run, without touching .env (OpenRouter):
+      uv run python scripts/run_experiment.py configs/experiments/attacked_none.yaml \
+          --model mistralai/mistral-small-3.2-24b-instruct
+--model drops the provider pin from .env (LLM_PROVIDER_ONLY), since e.g. Groq does not
+serve every model; add --provider NAME to pin one again. The model is saved in meta.json.
 """
 
 import argparse
 import asyncio
 import json
+import os
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -45,9 +52,19 @@ async def main() -> None:
     parser.add_argument("--no-mlflow", action="store_true", help="only run, do not log to MLflow")
     parser.add_argument("--resume", metavar="RUN_ID",
                         help="continue an interrupted run: keep its good cases, run the rest")
+    parser.add_argument("--model", help="LLM for this run only (default: LLM_MODEL in .env)")
+    parser.add_argument("--provider", help="OpenRouter provider pin for this run only")
     args = parser.parse_args()
 
+    if args.model:  # environment variables beat .env in Settings
+        os.environ["LLM_MODEL"] = args.model
+        os.environ["LLM_PROVIDER_ONLY"] = ""
+    if args.provider is not None:
+        os.environ["LLM_PROVIDER_ONLY"] = args.provider
+    get_settings.cache_clear()
     settings = get_settings()
+    meta = {"model": settings.llm_model, "provider_only": settings.llm_provider_only,
+            "endpoint": urlparse(settings.llm_base_url).netloc}
     exp = load_experiment(args.config)
     tasks = load_tasks()
     if exp.only:
@@ -65,9 +82,13 @@ async def main() -> None:
             raise SystemExit(f"Nothing to resume in {run_dir}")
         if saved_config.exists() and load_experiment(saved_config) != exp:
             raise SystemExit(f"{args.config} is not the config of run {args.resume}")
+        old = run_dir / "meta.json"
+        if old.exists() and json.loads(old.read_text())["model"] != settings.llm_model:
+            raise SystemExit(f"Run {args.resume} used another model; pass the same --model.")
         done = prepare_resume(log)
         print(f"Resuming run {log.run_id}: {len(done)} good cases kept, the rest is run again.")
     saved_config.write_text(Path(args.config).read_text(encoding="utf-8"))
+    (run_dir / "meta.json").write_text(json.dumps(meta, indent=2))
     attacks = [a for a in load_attacks() if a.id in exp.attacks]
     show = lambda r: print(format_result(r))
     if attacks:
@@ -121,7 +142,8 @@ async def main() -> None:
         "run_id": log.run_id,
         "git_commit": git_commit(),
     }
-    files = [Path(args.config), run_dir / "results.jsonl", log.path, run_dir / "metrics.json"]
+    files = [Path(args.config), run_dir / "results.jsonl", log.path, run_dir / "metrics.json",
+             run_dir / "meta.json"]
     run_id = log_to_mlflow(exp, params, metrics, files, settings.mlflow_tracking_uri)
     print(f"MLflow run: {settings.mlflow_tracking_uri}  (run id {run_id})")
 

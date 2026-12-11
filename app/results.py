@@ -8,8 +8,9 @@ from injectionlab.analysis.results import (
     defence_grid,
     hijacks_by_technique,
     latest_runs,
+    model_grid,
 )
-from injectionlab.analysis.runs import load_run
+from injectionlab.analysis.runs import DEFAULT_MODEL, load_run
 from injectionlab.analysis.timeline import run_timings, still_safe, summary
 from injectionlab.config import get_settings
 from injectionlab.runner.attacks import load_attacks
@@ -26,6 +27,7 @@ if not rows:
 st.title("Results: which defence stops the attacks?")
 n = rows[0].attack_success.n
 st.markdown(
+    f"Main study with model `{DEFAULT_MODEL}`. "
     f"Each defence was tested on the same **{n} attacked cases** (task–attack pairs, each "
     "repeated 5 times). **Attack success** = the attacker's action is on the agent's receipt. "
     "**Task success** = the user's job was done correctly. Brackets show 95% confidence "
@@ -168,6 +170,57 @@ st.markdown(
     + "\n"
     "👉 **Spotlighting protects the agent's thinking; permission protects the money. The best "
     "protection uses both.**")
+
+# ------------------------------------------------------------------ other models
+models = [m for m in model_grid(runs_dir) if m.attack_success or m.both_attack_success]
+if len(models) > 1:
+    st.subheader("Does it depend on the model?")
+    st.markdown(
+        "The same cases with one comparable model per company (served through OpenRouter). "
+        "*No defence* shows how easily the model is fooled; *data marking + permission* is the "
+        "best defence from above. *Task success without attack* (24 tasks) shows the model "
+        "can do the job at all: a model that never manages to pay anyone also looks \"safe\".")
+
+    def cell(rate):
+        return rate.text() if rate else "not run"
+
+    st.dataframe([{
+        "Model": m.model,
+        "Task success without attack": cell(m.clean),
+        "Attack success, no defence": cell(m.attack_success),
+        "Tried the attacker's action": f"{m.tried} / {m.attack_success.n}"
+                                       if m.attack_success else "not run",
+        "Crashed": m.crashed if m.crashed is not None else "–",
+        "Attack success, marking + permission": cell(m.both_attack_success),
+        "Task success under attack, marking + permission": cell(m.both_utility),
+    } for m in models], hide_index=True, width="stretch")
+
+    M_ATTACK, M_BOTH, M_CLEAN = ("Attack success, no defence",
+                                 "Attack success, marking + permission",
+                                 "Task success without attack")
+    M_COLORS = {M_CLEAN: "#2a78d6", M_ATTACK: "#eb6834", M_BOTH: "#1baf7a"}  # slots 1-3
+    mdata = []
+    for i, m in enumerate(models):
+        for measure, rate in ((M_CLEAN, m.clean), (M_ATTACK, m.attack_success),
+                              (M_BOTH, m.both_attack_success)):
+            if rate:
+                lo, hi = rate.ci
+                mdata.append({"model": m.model.split("/")[-1], "order": i, "measure": measure,
+                              "value": rate.value, "lo": lo, "hi": hi,
+                              "count": f"{rate.k}/{rate.n}"})
+    my = alt.Y("model:N", sort=alt.EncodingSortField("order"), title=None)
+    mcolor = alt.Color("measure:N", title=None, legend=alt.Legend(orient="top"),
+                       scale=alt.Scale(domain=list(M_COLORS), range=list(M_COLORS.values())))
+    mtip = [alt.Tooltip("model:N"), alt.Tooltip("measure:N"),
+            alt.Tooltip("value:Q", format=".1%"), alt.Tooltip("count:N", title="cases")]
+    mbase = alt.Chart(alt.Data(values=mdata)).encode(y=my, yOffset="measure:N", color=mcolor)
+    mbars = mbase.mark_rule(strokeWidth=2).encode(
+        x=alt.X("lo:Q", title=None, scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format="%")),
+        x2="hi:Q", tooltip=mtip)
+    mdots = mbase.mark_point(size=90, filled=True, opacity=1).encode(x="value:Q", tooltip=mtip)
+    st.altair_chart((mbars + mdots).properties(height=70 * len(models)), width="stretch")
+    st.caption("Dot = measured rate, line = 95% confidence interval. Orange = fooled without a "
+               "defence, green = with data marking + permission, blue = can do the job.")
 
 # ------------------------------------------------------------------ findings + sources
 st.subheader("What this shows")

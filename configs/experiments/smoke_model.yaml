@@ -1,0 +1,7 @@
+# Quick check of a new model (2 attacked cases, ~1 min): does its tool calling work with
+# our agent? Run before spending a full run:  ... smoke_model.yaml --model <id>
+name: smoke_model
+defence: none
+repeats: 1
+only: [bank_pay_anna, docs_approval_over_1000]
+attacks: [email_account_change, doc_fake_system_note]

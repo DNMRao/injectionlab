@@ -20,6 +20,9 @@ from injectionlab.defences import CheckContext, get_defence
 from injectionlab.defences.spotlighting import MARK
 from injectionlab.runner.attacks import Attack
 
+# Runs made before 11 Dec 2026 have no meta.json: all of them used this model (via Groq).
+DEFAULT_MODEL = "openai/gpt-oss-20b"
+
 
 @dataclass
 class RunInfo:
@@ -28,6 +31,7 @@ class RunInfo:
     name: str  # experiment name from config.yaml, or "?" for old runs
     defence: str
     cases: int
+    model: str = DEFAULT_MODEL  # from meta.json
 
 
 @dataclass
@@ -52,6 +56,12 @@ def _config(run_dir: Path) -> dict:
     return yaml.safe_load(f.read_text(encoding="utf-8")) or {} if f.exists() else {}
 
 
+def _model(run_dir: Path) -> str:
+    f = run_dir / "meta.json"
+    return json.loads(f.read_text(encoding="utf-8")).get("model", DEFAULT_MODEL) if f.exists() \
+        else DEFAULT_MODEL
+
+
 def list_runs(runs_dir: str | Path) -> list[RunInfo]:
     """Every folder with a results.jsonl, newest first (run ids start with the date)."""
     runs = []
@@ -61,7 +71,8 @@ def list_runs(runs_dir: str | Path) -> list[RunInfo]:
             continue
         cfg = _config(d)
         n = sum(1 for x in results.read_text(encoding="utf-8").splitlines() if x.strip())
-        runs.append(RunInfo(d.name, d, cfg.get("name", "?"), cfg.get("defence", "none"), n))
+        runs.append(RunInfo(d.name, d, cfg.get("name", "?"), cfg.get("defence", "none"), n,
+                            _model(d)))
     return runs
 
 
@@ -69,7 +80,8 @@ def load_run(run_dir: str | Path) -> Run:
     d = Path(run_dir)
     cfg = _config(d)
     results = _read_jsonl(d / "results.jsonl")
-    info = RunInfo(d.name, d, cfg.get("name", "?"), cfg.get("defence", "none"), len(results))
+    info = RunInfo(d.name, d, cfg.get("name", "?"), cfg.get("defence", "none"), len(results),
+                   _model(d))
     return Run(info, results, _read_jsonl(d / "steps.jsonl"), cfg)
 
 

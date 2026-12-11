@@ -1,0 +1,6 @@
+# No attack, no defence, 3 repeats (72 cases, like baseline.yaml): can this model do the job at all?
+# For the model comparison: the same test as baseline.yaml, for every other model.
+name: clean_none
+defence: none
+repeats: 3
+attacks: []
