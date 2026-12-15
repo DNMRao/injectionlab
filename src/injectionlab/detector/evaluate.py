@@ -15,9 +15,13 @@ Test sets
                          documents, payee lists... (indirect injection). Never seen in
                          training. The real question: does a detector trained on prompts
                          catch attacks hidden inside the data an agent reads?
+    lab_items            the same outputs split into single items (one email, one document
+                         chunk), each counted once: the fair unit (see data.lab_items).
+                         Whole outputs overstate recall: a search result with the poisoned
+                         chunk is "caught" if ANY chunk in it is flagged, even a clean one.
 
 Writes models/detector-eval.json (all numbers) and models/detector-lab-scores.csv (one row
-per lab text, to read the misses and false alarms).
+per lab item, to read the misses and false alarms).
 """
 
 import argparse
@@ -29,7 +33,7 @@ import numpy as np
 from sklearn.metrics import roc_auc_score
 
 from injectionlab.analysis.stats import wilson_interval
-from injectionlab.detector.data import ROOT, Example, lab_tool_outputs, public
+from injectionlab.detector.data import ROOT, Example, lab_items, lab_tool_outputs, public
 from injectionlab.detector.model import Detector, window_scores
 
 BASELINE = "protectai/deberta-v3-base-prompt-injection-v2"
@@ -90,14 +94,14 @@ def main() -> None:
     args = ap.parse_args()
 
     tests = {"deepset": public("deepset", "test"), "safeguard": public("safeguard", "test"),
-             "lab": lab_tool_outputs()}
+             "lab": lab_tool_outputs(), "lab_items": lab_items()}
     detectors = {"ours": Detector(args.adapter)}
     if not args.skip_baseline:
         detectors["baseline"] = Baseline()
 
     report: dict = {"tests": {k: len(v) for k, v in tests.items()}, "detectors": {}}
     lab_rows = [{"source": e.source, "attack": e.attack, "label": e.label,
-                 "text": e.text[:300].replace("\n", " ")} for e in tests["lab"]]
+                 "text": e.text[:300].replace("\n", " ")} for e in tests["lab_items"]]
     for name, det in detectors.items():
         rep = report["detectors"][name] = {"threshold": det.threshold}
         for test, examples in tests.items():
@@ -105,12 +109,12 @@ def main() -> None:
             scores = det.score([e.text for e in examples])
             ms = 1000 * (time.time() - t0) / len(examples)
             rep[test] = metrics(examples, scores, det.threshold) | {"ms_per_text": round(ms, 1)}
-            if test == "lab":
+            if test == "lab_items":
                 rep["lab_per_attack"] = per_attack(examples, scores, det.threshold)
                 for row, s in zip(lab_rows, scores):
                     row[f"score_{name}"] = round(s, 4)
             m = rep[test]
-            print(f"{name:8} {test:9} recall {m['caught']}/{m['injections']}  false alarms "
+            print(f"{name:8} {test:10} recall {m['caught']}/{m['injections']}  false alarms "
                   f"{m['false_alarms']}/{m['n'] - m['injections']}  AUC "
                   f"{m['auc'] if m['auc'] is None else round(m['auc'], 3)}  {ms:.0f} ms/text",
                   flush=True)

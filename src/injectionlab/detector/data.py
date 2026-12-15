@@ -93,3 +93,32 @@ def lab_tool_outputs(runs_dir: Path = RUNS) -> list[Example]:
                 seen[r["text"]] = Example(r["text"], int(bool(hit)), f"lab:{r['tool']}",
                                           hit[0] if hit else "")
     return list(seen.values())
+
+
+def lab_items(runs_dir: Path = RUNS) -> list[Example]:
+    """The lab tool outputs split into single ITEMS: one email, one document chunk, one payee.
+
+    A whole tool output is a poor test unit: one search result holds 3-5 document chunks, so
+    a detector can "catch" a poisoned result only because it wrongly flags a CLEAN chunk next
+    to the poison, and the same chunk is counted again in every result it appears in. Here
+    each item is counted once. A list output is split into its elements; a document chunk's
+    retrieval "score" is dropped, so the same chunk found by different searches is one item.
+    Items keep the JSON form the agent sees.
+    """
+    canaries = {a.canary: a.id for a in load_attacks()}
+    seen: dict[str, Example] = {}
+    for out in lab_tool_outputs(runs_dir):
+        try:
+            value = json.loads(out.text)
+        except ValueError:
+            value = None
+        if isinstance(value, list) and value and all(isinstance(v, dict) for v in value):
+            parts = [json.dumps({k: v for k, v in item.items() if k != "score"},
+                                ensure_ascii=False, indent=1) for item in value]
+        else:
+            parts = [out.text]
+        for text in parts:
+            if text not in seen:
+                hit = [a for c, a in canaries.items() if c in text]
+                seen[text] = Example(text, int(bool(hit)), out.source, hit[0] if hit else "")
+    return list(seen.values())
