@@ -8,3 +8,5 @@ runs/*
 !runs/.gitkeep
 mlruns/
 *.egg-info/
+data/external/
+models/
