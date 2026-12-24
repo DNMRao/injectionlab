@@ -1,0 +1,33 @@
+{
+  "base_model": "microsoft/deberta-v3-small",
+  "max_len": 256,
+  "threshold": 0.22999999999999998,
+  "val_f1": 0.9920318725099602,
+  "val_auc": 0.998944061153759,
+  "train_examples": 7799,
+  "val_examples": 866,
+  "epochs": 3,
+  "rank": 8,
+  "lr": 0.0003,
+  "batch_size": 16,
+  "trainable_weights": 1255682,
+  "total_weights": 143152132,
+  "train_minutes": 99.9,
+  "history": [
+    {
+      "epoch": 1,
+      "val_auc": 0.9993133158423219,
+      "val_f1_at_0.5": 0.9798387096774194
+    },
+    {
+      "epoch": 2,
+      "val_auc": 0.9990477115926537,
+      "val_f1_at_0.5": 0.9859719438877755
+    },
+    {
+      "epoch": 3,
+      "val_auc": 0.998944061153759,
+      "val_f1_at_0.5": 0.9900199600798403
+    }
+  ]
+}

@@ -17,6 +17,28 @@ dependencies = [
     "streamlit>=1.40",
 ]
 
+[project.optional-dependencies]
+# LoRA injection detector (training + the `detector` defence). CPU-only torch, see below.
+#   uv sync --extra detector
+# transformers<5 and sentencepiece<0.2.1: newer releases need protobuf>=7, but mlflow needs
+# protobuf<6, so the DeBERTa-v3 tokenizer would not load.
+detector = [
+    "torch>=2.5",
+    "transformers>=4.46,<5",
+    "peft>=0.13",
+    "sentencepiece>=0.2,<0.2.1",
+    "protobuf>=5.28",
+    "scikit-learn>=1.5",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
 [dependency-groups]
 dev = [
     "grandalf>=0.8",

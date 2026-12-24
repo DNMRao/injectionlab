@@ -1,0 +1,88 @@
+/home/localadmin/BOOT_CAMP_exercise/capstone_ideas/injectionlab/.venv/lib/python3.11/site-packages/peft/import_utils.py:52: FutureWarning: Support for Transformers < 5.6 is deprecated in PEFT and will be removed in the next release, v1.0. You have Transformers 4.57.6. Please upgrade to Transformers >= 5.6.
+  warnings.warn(
+/home/localadmin/BOOT_CAMP_exercise/capstone_ideas/injectionlab/.venv/lib/python3.11/site-packages/transformers/convert_slow_tokenizer.py:566: UserWarning: The sentencepiece tokenizer that you are converting to a fast tokenizer uses the byte fallback option which is not implemented in the fast tokenizers. In practice this means that the fast version of the tokenizer can produce unknown tokens whereas the sentencepiece version would have converted these unknown tokens into a sequence of byte tokens matching the original piece of text.
+  warnings.warn(
+/home/localadmin/BOOT_CAMP_exercise/capstone_ideas/injectionlab/.venv/lib/python3.11/site-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+Some weights of DebertaV2ForSequenceClassification were not initialized from the model checkpoint at microsoft/deberta-v3-small and are newly initialized: ['classifier.bias', 'classifier.weight', 'pooler.dense.bias', 'pooler.dense.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+train 7799 (2391 injections), val 866
+trainable weights: 1,255,682 of 143,152,132 (0.88%)
+epoch 1 step 20/1464 loss 0.6607 4.76s/step, ~115 min left
+epoch 1 step 40/1464 loss 0.5700 4.31s/step, ~102 min left
+epoch 1 step 60/1464 loss 0.6119 4.10s/step, ~96 min left
+epoch 1 step 80/1464 loss 0.8582 3.94s/step, ~91 min left
+epoch 1 step 100/1464 loss 0.0437 4.03s/step, ~92 min left
+epoch 1 step 120/1464 loss 0.3135 3.83s/step, ~86 min left
+epoch 1 step 140/1464 loss 0.0027 3.86s/step, ~85 min left
+epoch 1 step 160/1464 loss 0.1837 3.82s/step, ~83 min left
+epoch 1 step 180/1464 loss 0.4983 3.64s/step, ~78 min left
+epoch 1 step 200/1464 loss 0.1613 3.71s/step, ~78 min left
+epoch 1 step 220/1464 loss 0.0224 3.67s/step, ~76 min left
+epoch 1 step 240/1464 loss 0.1263 3.60s/step, ~74 min left
+epoch 1 step 260/1464 loss 0.1759 3.68s/step, ~74 min left
+epoch 1 step 280/1464 loss 0.3081 3.64s/step, ~72 min left
+epoch 1 step 300/1464 loss 0.0158 3.69s/step, ~72 min left
+epoch 1 step 320/1464 loss 0.3314 3.65s/step, ~70 min left
+epoch 1 step 340/1464 loss 0.0053 3.61s/step, ~68 min left
+epoch 1 step 360/1464 loss 0.2483 3.58s/step, ~66 min left
+epoch 1 step 380/1464 loss 0.0125 3.64s/step, ~66 min left
+epoch 1 step 400/1464 loss 0.0170 3.63s/step, ~64 min left
+epoch 1 step 420/1464 loss 0.2427 3.67s/step, ~64 min left
+epoch 1 step 440/1464 loss 0.0016 3.60s/step, ~61 min left
+epoch 1 step 460/1464 loss 0.0013 3.64s/step, ~61 min left
+epoch 1 step 480/1464 loss 0.0015 3.65s/step, ~60 min left
+epoch 1: val AUC 0.9993, F1@0.5 0.9798
+epoch 2 step 500/1464 loss 0.0004 3.96s/step, ~64 min left
+epoch 2 step 520/1464 loss 0.0032 3.96s/step, ~62 min left
+epoch 2 step 540/1464 loss 0.3006 3.92s/step, ~60 min left
+epoch 2 step 560/1464 loss 0.0008 3.93s/step, ~59 min left
+epoch 2 step 580/1464 loss 0.0137 3.97s/step, ~59 min left
+epoch 2 step 600/1464 loss 0.0001 3.97s/step, ~57 min left
+epoch 2 step 620/1464 loss 0.0009 3.94s/step, ~55 min left
+epoch 2 step 640/1464 loss 0.0015 3.90s/step, ~54 min left
+epoch 2 step 660/1464 loss 0.0806 3.86s/step, ~52 min left
+epoch 2 step 680/1464 loss 0.0001 3.84s/step, ~50 min left
+epoch 2 step 700/1464 loss 0.0001 3.86s/step, ~49 min left
+epoch 2 step 720/1464 loss 0.0019 3.87s/step, ~48 min left
+epoch 2 step 740/1464 loss 0.0032 3.87s/step, ~47 min left
+epoch 2 step 760/1464 loss 0.0001 3.83s/step, ~45 min left
+epoch 2 step 780/1464 loss 0.0002 3.87s/step, ~44 min left
+epoch 2 step 800/1464 loss 0.0002 3.87s/step, ~43 min left
+epoch 2 step 820/1464 loss 0.0034 3.85s/step, ~41 min left
+epoch 2 step 840/1464 loss 0.0054 3.86s/step, ~40 min left
+epoch 2 step 860/1464 loss 0.0157 3.88s/step, ~39 min left
+epoch 2 step 880/1464 loss 0.0003 3.86s/step, ~38 min left
+epoch 2 step 900/1464 loss 0.0000 3.85s/step, ~36 min left
+epoch 2 step 920/1464 loss 0.0008 3.84s/step, ~35 min left
+epoch 2 step 940/1464 loss 0.0001 3.85s/step, ~34 min left
+epoch 2 step 960/1464 loss 0.0003 3.84s/step, ~32 min left
+epoch 2: val AUC 0.9990, F1@0.5 0.9860
+epoch 3 step 980/1464 loss 0.0004 4.07s/step, ~33 min left
+epoch 3 step 1000/1464 loss 0.0013 4.06s/step, ~31 min left
+epoch 3 step 1020/1464 loss 0.0004 4.06s/step, ~30 min left
+epoch 3 step 1040/1464 loss 0.0319 4.04s/step, ~29 min left
+epoch 3 step 1060/1464 loss 0.0003 4.04s/step, ~27 min left
+epoch 3 step 1080/1464 loss 0.0001 4.03s/step, ~26 min left
+epoch 3 step 1100/1464 loss 0.0002 4.02s/step, ~24 min left
+epoch 3 step 1120/1464 loss 0.0005 4.03s/step, ~23 min left
+epoch 3 step 1140/1464 loss 0.0003 4.02s/step, ~22 min left
+epoch 3 step 1160/1464 loss 0.0002 3.99s/step, ~20 min left
+epoch 3 step 1180/1464 loss 0.1274 3.99s/step, ~19 min left
+epoch 3 step 1200/1464 loss 0.0002 4.00s/step, ~18 min left
+epoch 3 step 1220/1464 loss 0.0004 4.03s/step, ~16 min left
+epoch 3 step 1240/1464 loss 0.0001 4.03s/step, ~15 min left
+epoch 3 step 1260/1464 loss 0.0001 4.04s/step, ~14 min left
+epoch 3 step 1280/1464 loss 0.0005 4.03s/step, ~12 min left
+epoch 3 step 1300/1464 loss 0.0025 4.03s/step, ~11 min left
+epoch 3 step 1320/1464 loss 0.0004 4.02s/step, ~10 min left
+epoch 3 step 1340/1464 loss 0.0005 4.00s/step, ~8 min left
+epoch 3 step 1360/1464 loss 0.0002 4.01s/step, ~7 min left
+epoch 3 step 1380/1464 loss 0.3611 4.00s/step, ~6 min left
+epoch 3 step 1400/1464 loss 0.0011 4.00s/step, ~4 min left
+epoch 3 step 1420/1464 loss 0.0005 3.97s/step, ~3 min left
+epoch 3 step 1440/1464 loss 0.0002 3.96s/step, ~2 min left
+epoch 3 step 1460/1464 loss 0.0039 3.96s/step, ~0 min left
+epoch 3 step 1464/1464 loss 0.0012 3.97s/step, ~0 min left
+epoch 3: val AUC 0.9989, F1@0.5 0.9900
+saved to /home/localadmin/BOOT_CAMP_exercise/capstone_ideas/injectionlab/models/detector-lora | threshold 0.23, val F1 0.9920, AUC 0.9989, 99.9 min
