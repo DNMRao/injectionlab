@@ -10,3 +10,4 @@ mlruns/
 *.egg-info/
 data/external/
 models/
+presentation/
